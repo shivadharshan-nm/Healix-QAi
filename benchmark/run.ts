@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { compareEvalRuns } from '../evals/compare.js'
-import { toxicityAgreement, toxicReferences } from '../evals/dataset.js'
+import { toxicityReferenceReport } from '../evals/dataset.js'
 import { FakePublisher } from '../agent/integrations/fake.js'
 import { startRun, type Plan, type Workspace } from '../agent/workflow/run.js'
 import { publish } from '../agent/workflow/publish.js'
@@ -137,7 +137,7 @@ export async function benchmark(workspace: Workspace) {
   const captured = impact.reduce((count, row) => count + row.regressions.length - row.missed.length, 0)
   const report = {
     fixture: true, heldOut: plan.partition, measuredAt: new Date().toISOString(), environment: flake.run.environment,
-    evals: { stale, retrievalOnly, versions, toxicity: { correct: toxicityAgreement(), total: toxicReferences.length } },
+    evals: { stale, retrievalOnly, versions, toxicity: toxicityReferenceReport() },
     selection: { cases: impact, captured, total: all.length, missed: all.length - captured, recall: captured / all.length,
       smokeOnlyRecall: all.filter(id => id === 'api.health').length / all.length },
     triage: {

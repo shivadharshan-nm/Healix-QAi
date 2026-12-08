@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { z } from 'zod'
-import { cases, datasetVersion, promptVersion, scoringVersion, toxicityAgreement, toxicReferences } from '../../evals/dataset.js'
+import { cases, datasetVersion, promptVersion, scoringVersion, toxicityReferenceReport } from '../../evals/dataset.js'
 import { impactVersion, testMap } from '../impact/map.js'
 import { compareSelection, ranking, select, selectionSchema } from '../impact/select.js'
 import type { History } from '../integrations/history.js'
@@ -156,7 +156,7 @@ export async function continueRun({ root, output, history }: Workspace, id: stri
       history.checkpoint(id, 'workflowComplete', true)
     }
     const coverage = execution ? compareSelection(run, history.observations(id), execution.executed, execution.durationMs) : undefined
-    return { run, path: writeReport(history, run, reports, { selection, coverage, toxicity: { correct: toxicityAgreement(), total: toxicReferences.length } }), coverage }
+    return { run, path: writeReport(history, run, reports, { selection, coverage, toxicity: toxicityReferenceReport() }), coverage }
   } catch (error) {
     diagnostics.push(redact(error instanceof Error ? error.message : 'Agent execution error'))
     const priorFailure = history.observations(id).some(item => item.kind !== 'replay' && item.status === 'fail')

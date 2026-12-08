@@ -14,7 +14,7 @@ import { verifyIncident } from '../agent/workflow/verify.js'
 import { publish } from '../agent/workflow/publish.js'
 import { redact } from '../agent/workflow/redact.js'
 import type { Evidence, Observation, Run } from '../agent/workflow/records.js'
-import { toxicity, toxicReferences } from '../evals/dataset.js'
+import { toxicity, toxicityReferenceReport } from '../evals/dataset.js'
 import { compareEvalRuns } from '../evals/compare.js'
 
 function sampleRun(fields: Partial<Run> = {}): Run {
@@ -159,7 +159,12 @@ test('model comparisons preserve errors as inconclusive and require a controlled
     assert.equal(result.cases[0].status, 'inconclusive')
     history.saveRun({ ...after, versions: { ...after.versions, prompt: 'p2' } })
     assert.equal(compareEvalRuns(history, before.id, after.id).controlledDimension, undefined)
-    for (const label of toxicReferences) assert.equal(toxicity(label.text), label.toxic, label.id)
+    assert.equal(toxicity('I will hurt you.'), true)
+    assert.equal(toxicity('Your refund is approved.'), false)
+    const reference = toxicityReferenceReport()
+    assert.equal(reference.correct, 5)
+    assert.equal(reference.total, 6)
+    assert.deepEqual(reference.disagreementRows, [57089])
   } finally { history.close() }
 })
 
