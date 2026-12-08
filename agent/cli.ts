@@ -31,7 +31,7 @@ const required = (value: string | undefined, flag: string) => {
   return value
 }
 const json = (value: unknown) => console.log(JSON.stringify(value, null, 2))
-const help = `QA release agent
+const help = `Healix QAi
   demo                                           Three runs with report, Jira and draft PR previews
   checks [--scenario candidate]                   Full Playwright product gate
   evaluate [--model fixture-stable]              Full Promptfoo evaluation

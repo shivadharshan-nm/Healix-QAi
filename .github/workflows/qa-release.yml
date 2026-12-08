@@ -1,4 +1,4 @@
-name: QA release
+name: Healix QAi
 
 on:
   pull_request:

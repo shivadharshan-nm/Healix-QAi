@@ -1,6 +1,11 @@
 {
-  "name": "qa-release-agent",
+  "name": "healix-qai",
   "version": "1.0.0",
+  "description": "Healix QAi investigates pull requests and verifies QA follow-up actions.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shivadharshan-nm/Healix-QAi.git"
+  },
   "scripts": {
     "test": "node --import tsx --test tests/*.test.ts",
     "qa": "node --import tsx agent/cli.ts",

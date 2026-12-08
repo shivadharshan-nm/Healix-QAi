@@ -25,7 +25,7 @@ export function writeReport(history: History, run: Run, folder: string, details:
   const counts = observations.filter(item => item.kind !== 'replay')
   const { selection, coverage, diagnostics } = details
   const report = [
-    '# QA release report', '', `Run ${run.id} · ${run.status.toUpperCase()} · ${run.fixture ? 'fixture' : 'configured checkout'} · ${run.mode}`,
+    '# Healix QAi release report', '', `Run ${run.id} · ${run.status.toUpperCase()} · ${run.fixture ? 'fixture' : 'configured checkout'} · ${run.mode}`,
     '', `Commit range ${md(run.base)} → ${md(run.head)}`, '', `Environment ${md(run.environment)}`,
     '', `Primary results · ${counts.filter(item => item.status === 'pass').length} passed · ${counts.filter(item => item.status === 'fail').length} failed · ${counts.filter(item => item.status === 'error').length} errors`,
     '', `Selected · ${run.selected.map(md).join(', ') || 'none'}`, `\nSkipped by proposal · ${run.skipped.map(md).join(', ') || 'none'}`,

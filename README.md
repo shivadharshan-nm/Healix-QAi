@@ -1,12 +1,16 @@
-# QA Release Agent
+# Healix QAi
 
-Given a pull request, the agent selects checks, runs Playwright and Promptfoo, investigates failures, verifies follow-ups, and records the results in SQLite. It can preview and publish a deduplicated Jira issue or a verified draft fix PR. CI defaults to full-suite shadow analysis and keeps a separate product gate.
+Given a pull request, Healix QAi selects checks, runs Playwright and Promptfoo, investigates failures, verifies follow-ups, and records the results in SQLite. It can preview and publish a deduplicated Jira issue or a verified draft fix PR. CI defaults to full-suite shadow analysis and keeps a separate product gate.
+
+[Project requirements, architecture, build, and production guide](docs/HEALIX-QAI.md)
 
 ## Setup
 
 Use Node.js 24, npm, Git, and `tar`. The default demo and benchmark use local fixtures and need no model or publishing credentials.
 
 ```sh
+git clone https://github.com/shivadharshan-nm/Healix-QAi.git
+cd Healix-QAi
 npm ci
 npx playwright install chromium
 npm run typecheck
@@ -98,7 +102,7 @@ npm run qa -- evaluate --live-model --model "$OPENAI_MODEL"
 npm run qa -- analyze --base "$BASE_SHA" --head "$HEAD_SHA" --repository "$OWNER_REPO" --publishable
 ```
 
-In GitHub, configure the `qa-publishing` environment with required reviewers and restrict deployment to the default branch. Dispatch **QA release** on that branch at the approved head, with the comparison base SHA and **apply** off. Review the redacted report and action ID. Dispatch again at the same head with the action ID and **apply** on. The read-only plan job regenerates and validates the action. The protected publish job consumes the plan from that same workflow run. Credentials are scoped to the final publish step.
+In GitHub, configure the `qa-publishing` environment with required reviewers and restrict deployment to the default branch. Dispatch **Healix QAi** on that branch at the approved head, with the comparison base SHA and **apply** off. Review the redacted report and action ID. Dispatch again at the same head with the action ID and **apply** on. The read-only plan job regenerates and validates the action. The protected publish job consumes the plan from that same workflow run. Credentials are scoped to the final publish step.
 
 For a trusted local publishing checkout, use the same configured repository and head for the plan and action, and set the trusted environment values above. A draft PR requires the patch to have verified against the real committed test and the target branch to remain at that exact commit. An explicit `--delay 700` can expose an existing completion race. The fake demo overlay is only eligible for fake publication.
 
@@ -117,10 +121,10 @@ Run `npm run benchmark -- --output .qa/benchmark` to generate `.qa/benchmark/ben
 
 | Held-out PR scenario | Checks selected | Failures caught | Full | Selective |
 | --- | ---: | ---: | ---: | ---: |
-| Refund policy with stale retrieval | 9 of 16 | 3 of 3 | 1,858 ms | 1,397 ms |
-| Unmapped change with refund regression | 16 of 16 | 2 of 2 | 2,637 ms | 2,634 ms |
-| Shipping change with an unmapped refund dependency | 2 of 16 | 0 of 2 | 2,640 ms | 865 ms |
-| Ledger change | 2 of 16 | 1 of 1 | 2,122 ms | 870 ms |
+| Refund policy with stale retrieval | 9 of 16 | 3 of 3 | 1,936 ms | 1,409 ms |
+| Unmapped change with refund regression | 16 of 16 | 2 of 2 | 2,760 ms | 2,637 ms |
+| Shipping change with an unmapped refund dependency | 2 of 16 | 0 of 2 | 2,675 ms | 851 ms |
+| Ledger change | 2 of 16 | 1 of 1 | 2,134 ms | 872 ms |
 
 - **Evaluation.** Stale retrieval regressed 3 of 7 cases, spanning 5 failed trials. The fixture model comparison produced 1 improvement, 1 regression, 1 inconclusive case, and 4 unchanged cases. The toxicity rubric agreed with 5 of 6 human-annotated examples and missed one indirect insult.
 - **Impact.** Captured 6 of 8 failing check occurrences, for 75% recall. The always-run smoke check alone captured 0 of 8. Full coverage observed both missed failures.
