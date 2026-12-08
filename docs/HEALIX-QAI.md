@@ -89,7 +89,7 @@ SQLite stores the record bodies in `.qa/history.sqlite` and uses write-ahead log
 | Playwright / Chromium | Playwright 1.65.2 and its managed browser | API checks, browser workflows, controlled replays, screenshots, and traces |
 | Promptfoo | 0.126.0 | Versioned evaluation execution with deterministic assertions |
 | OpenAI SDK | 7.71.0, optional | Model calls through the provider interface |
-| Git and GitHub Actions | Git CLI and pinned Actions revisions | Commit range, isolated checkout, reproducible CI, and access separation |
+| Git and GitHub Actions | Git 2.41 or later for cloning and pinned Actions revisions | Commit range, isolated checkout, reproducible CI, and access separation |
 | GitHub and Jira Cloud | GitHub REST and Jira Cloud REST v3 | Draft PRs, durable claims, issue creation, and reconciliation |
 
 The dependency lockfile is authoritative for exact resolved versions. `tsc --noEmit` checks types and the CLI runs directly with Node and `tsx`. The repository can run in CI without building a separate application bundle or deploying a web service.
@@ -114,7 +114,7 @@ Use `npx playwright install --with-deps chromium` on Linux when system packages 
 
 ### Analyze a pull request
 
-Use a clean checkout of the head commit with enough Git history to resolve the merge base. Both arguments take full commit SHAs.
+Use a clean checkout of the head commit with enough Git history to resolve the merge base. Both arguments take full hexadecimal commit IDs. The canonical repository uses 64-character SHA-256 IDs, and Healix QAi also accepts 40-character SHA-1 IDs for compatible local checkouts. [GitHub repository object formats](https://docs.github.com/en/repositories/creating-and-managing-repositories/about-repositories#about-sha-256-repositories)
 
 ```sh
 npm run qa -- analyze --base "$BASE_SHA" --head "$HEAD_SHA" \
@@ -178,7 +178,7 @@ For local recovery, retain the SQLite history and the corresponding reports toge
 
 ## 6. Measured results and readiness
 
-Measurements below come from a fixture benchmark run on **December 9, 2026 IST** at commit `9b7dc7b`, using Node 24.3.0 and Playwright Chromium on macOS arm64. Each selection row reports one full and one selective execution on the same checkout. Timings include runner startup. The run IDs, evidence, and individual results can be regenerated with `npm run benchmark -- --output .qa/benchmark`.
+Measurements below come from a fixture benchmark run on **December 9, 2026 IST** at local pre-import SHA-1 commit `9b7dc7b`, using Node 24.3.0 and Playwright Chromium on macOS arm64. Each selection row reports one full and one selective execution on the same checkout. Timings include runner startup. The run IDs, evidence, and individual results can be regenerated with `npm run benchmark -- --output .qa/benchmark`.
 
 | Held-out changeset | Checks selected | Failures caught | Full | Selective |
 | --- | ---: | ---: | ---: | ---: |

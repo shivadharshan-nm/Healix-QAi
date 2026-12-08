@@ -9,7 +9,7 @@ export interface Publisher {
 }
 
 export const repositorySchema = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9-]*\/(?!\.{1,2}$)[a-zA-Z0-9_.-]+$/)
-export const commitSchema = z.string().regex(/^[a-f0-9]{40}$/)
+export const commitSchema = z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/)
 
 export async function publish(history: History, id: string, approved: {
   repository: string; head: string; dryRun: boolean; real: boolean

@@ -6,7 +6,7 @@ Given a pull request, Healix QAi selects checks, runs Playwright and Promptfoo, 
 
 ## Setup
 
-Use Node.js 24, npm, Git, and `tar`. The default demo and benchmark use local fixtures and need no model or publishing credentials.
+Use Node.js 24, npm, Git 2.41 or later, and `tar`. The canonical repository uses SHA-256 Git object IDs. The default demo and benchmark use local fixtures and need no model or publishing credentials.
 
 ```sh
 git clone https://github.com/shivadharshan-nm/Healix-QAi.git
