@@ -17,7 +17,7 @@ import type { Evidence, Observation, Run } from '../agent/workflow/records.js'
 import { toxicity, toxicReferences } from '../evals/dataset.js'
 import { compareEvalRuns } from '../evals/compare.js'
 
-export function sampleRun(fields: Partial<Run> = {}): Run {
+function sampleRun(fields: Partial<Run> = {}): Run {
   return {
     id: randomUUID(), repository: 'local/refund-demo', base: 'b'.repeat(40), head: 'a'.repeat(40),
     environment: 'test', versions: { dataset: 'cases-1', model: 'm1', prompt: 'p1', policy: 'refund-v2',
@@ -83,6 +83,19 @@ test('grouping requires shared evidence and ambiguous HTTP errors stay unknown',
   assert.equal(classify(observation(run, { facts: { status: 503, body: { dependency: 'refund-store' } } })).cause, 'environment')
   assert.equal(issueAction(run, result[0], [api, browser]), undefined)
   assert.equal(verifyIncident(result[0], [api, browser], [{ ...api, status: 'pass' }]).verification, 'unverified')
+  const mixed = verifyIncident(result[0], [api, browser], [
+    observation(run, { kind: 'replay', status: 'pass' }),
+    observation(run, { kind: 'replay' }),
+  ])
+  assert.match(mixed.rationale, /intermittent behavior/)
+  assert.equal(classify(browser).cause, 'application')
+  const leakedFixture = observation(run, {
+    checkId: 'api.fixture.reset', facts: { fixtureState: {
+      resource: 'support-session', expectedOwner: 'api.fixture.reset',
+      observedOwner: 'api.fixture.setup', previousCheckId: 'api.fixture.setup',
+    } },
+  })
+  assert.equal(classify(leakedFixture).defect, 'shared-test-state:support-session')
 })
 
 test('approved Jira action survives an interrupted write and duplicate diagnosis', async () => {

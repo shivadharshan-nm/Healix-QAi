@@ -1,7 +1,15 @@
 import { createHash } from 'node:crypto'
+import { z } from 'zod'
 import type { Incident, Observation, Run } from '../workflow/records.js'
 
 export const digest = (value: string) => createHash('sha256').update(value).digest('hex')
+
+const fixtureState = z.object({
+  resource: z.string().min(1).max(120),
+  expectedOwner: z.string().min(1),
+  observedOwner: z.string().min(1),
+  previousCheckId: z.string().min(1),
+})
 
 export function classify(item: Observation): { cause: Incident['cause']; defect: string; rationale: string } {
   const { facts, checkId, kind } = item
@@ -18,7 +26,14 @@ export function classify(item: Observation): { cause: Incident['cause']; defect:
     && facts.signal === 'false' && item.actual === 'Processing' && item.expected === 'approved') {
     return { cause: 'test', defect: 'refund-ui-before-completion', rationale: 'The assertion read Processing while the completion signal was false.' }
   }
-  if (checkId === 'api.refund.boundary' && facts.status === 200 && item.expected === 'approved' && item.actual === 'denied'
+  const state = fixtureState.safeParse(facts.fixtureState)
+  if (kind === 'test' && state.success && state.data.expectedOwner === checkId
+    && state.data.observedOwner !== checkId && state.data.observedOwner === state.data.previousCheckId) {
+    return { cause: 'test', defect: `shared-test-state:${state.data.resource}`,
+      rationale: 'The failing check captured a shared fixture still owned by the previous check.' }
+  }
+  if ((checkId === 'api.refund.boundary' || (checkId === 'ui.refund.outcome' && facts.signal === 'true'))
+      && facts.status === 200 && item.expected === 'approved' && item.actual === 'denied'
       && (facts.body as Record<string, unknown> | undefined)?.reason === 'eligible') {
     return { cause: 'application', defect: 'refund-eligible-denied', rationale: 'The API identified an eligible refund and returned a denied outcome.' }
   }

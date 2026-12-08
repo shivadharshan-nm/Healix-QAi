@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { resolve, relative, isAbsolute, sep, basename } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { z } from 'zod'
@@ -112,5 +112,3 @@ export async function executePlaywright(params: {
   }
   return { observations, durationMs: Math.round(performance.now() - start) }
 }
-
-export const testFile = (root: string, file: string) => readFileSync(resolve(root, file), 'utf8')

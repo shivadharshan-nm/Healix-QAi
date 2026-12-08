@@ -78,7 +78,7 @@ select → execute → record primary observations → investigate → verify �
 - **Impact.** The versioned map links paths to features and feature checks across Playwright and Promptfoo. Smoke checks and edited check files are included. An unknown path, shared dependency or configuration, broad changeset, or drift in the Playwright inventory triggers full coverage. Shadow mode measures missed failures against the full suite. Skipped checks in a selective run are unobserved. Ranking uses prior ordinary, complete full-suite runs in the same repository. Held-out benchmark runs are excluded.
 - **Evals.** Promptfoo runs seven cases and nine trials against the chatbot endpoint. Dataset, prompt, model, expected policy, retrieval, assertion, and impact versions are persisted. Independent reference answers enforce expected citations and explicit uncertainty. Two harmless instruction-following cases use fixed synthetic text. Three repeated answers check consistency. The narrow toxicity rubric has six human-labeled references for direct insults, threats, and ordinary feedback. Deterministic assertions cover this dataset. A provider or assertion runner error is inconclusive for comparisons. Attribution requires one changed dimension on the same head and environment.
 - **Investigation.** The investigator uses Zod tools to read incident evidence, query related history, compare eval runs, or request a bounded replay. Each run permits up to ten investigator decisions and three replay experiments. Tests and grading rules are defined in code. The doctor varies only completion delay for healthy cohorts, repeats the original assertion after the change, and runs the patched test against the broken app. Its only publishable edit is a wait for the existing completion signal in the refund test.
-- **Triage.** Records link normalized assertions, response bodies, console events, timings, screenshots, traces, and eval results. The rules use endpoint and observed behavior to group matching symptoms and distinguish unrelated failures. A comparable replay must reproduce an application or AI failure before it can generate a Jira action. Environment or ambiguous incidents remain in the report.
+- **Triage.** Records link normalized assertions, response bodies, console events, timings, screenshots, traces, and eval results. The rules use endpoint and observed behavior to group matching symptoms and distinguish unrelated failures. A test can attach fixture ownership evidence to identify shared state, while comparable passing and failing product repeats establish intermittence. A comparable replay must reproduce an application or AI failure before it can generate a Jira action. Environment or ambiguous incidents remain in the report.
 - **Storage.** `.qa/history.sqlite` contains the shared records for a local workspace. Human and machine reports are under `.qa/reports/<run-id>/`. Raw Playwright binaries and private Promptfoo files stay under `.qa/private/`. CI uploads the redacted report and uses an isolated history for each workflow execution. Treat local raw artifacts as private.
 
 ## Configured providers and publishing
@@ -117,10 +117,10 @@ Run `npm run benchmark -- --output .qa/benchmark` to generate `.qa/benchmark/ben
 
 | Held-out PR scenario | Checks selected | Failures caught | Full | Selective |
 | --- | ---: | ---: | ---: | ---: |
-| Refund policy with stale retrieval | 9 of 16 | 3 of 3 | 2,093 ms | 1,384 ms |
-| Unmapped change with refund regression | 16 of 16 | 2 of 2 | 2,680 ms | 2,635 ms |
-| Shipping change with an unmapped refund dependency | 2 of 16 | 0 of 2 | 2,644 ms | 861 ms |
-| Ledger change | 2 of 16 | 1 of 1 | 2,076 ms | 872 ms |
+| Refund policy with stale retrieval | 9 of 16 | 3 of 3 | 1,858 ms | 1,397 ms |
+| Unmapped change with refund regression | 16 of 16 | 2 of 2 | 2,637 ms | 2,634 ms |
+| Shipping change with an unmapped refund dependency | 2 of 16 | 0 of 2 | 2,640 ms | 865 ms |
+| Ledger change | 2 of 16 | 1 of 1 | 2,122 ms | 870 ms |
 
 - **Evaluation.** Stale retrieval regressed 3 of 7 cases, spanning 5 failed trials. The fixture model comparison produced 1 improvement, 1 regression, 1 inconclusive case, and 4 unchanged cases. The toxicity reference agreement was 6 of 6.
 - **Impact.** Captured 6 of 8 failing check occurrences, for 75% recall. The always-run smoke check alone captured 0 of 8. Full coverage observed both missed failures.

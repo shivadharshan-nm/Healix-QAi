@@ -23,7 +23,7 @@ export interface Budget { modelCalls: number; replays: number }
 export function canReplay(incident: Incident, row: Observation, variable: 'none' | 'completion-delay') {
   if (!incident.observationIds.includes(row.id)) return false
   if (row.status !== 'fail' || row.kind === 'replay') return false
-  if (variable === 'completion-delay') return incident.cause === 'test' && row.checkId === 'ui.refund.outcome'
+  if (variable === 'completion-delay') return incident.title === 'refund-ui-before-completion' && row.checkId === 'ui.refund.outcome'
   return ['application', 'AI behavior'].includes(incident.cause)
 }
 

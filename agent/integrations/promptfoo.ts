@@ -19,7 +19,6 @@ export async function executeEvals(run: Run, url: string, ids: string[], private
   process.env.PROMPTFOO_CONFIG_DIR ??= config
   process.env.PROMPTFOO_DISABLE_TELEMETRY = '1'
   process.env.PROMPTFOO_DISABLE_UPDATE = '1'
-  process.env.PROMPTFOO_DISABLE_AJV_STRICT_MODE = '1'
   const { evaluate, ResultFailureReason } = await import('promptfoo')
   const policy = run.versions.policy as PolicyId
   const result = await evaluate({
