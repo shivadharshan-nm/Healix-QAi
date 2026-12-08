@@ -1,10 +1,10 @@
 import { once } from 'node:events'
-import { createDemo, type Scenario } from '../../demo-app/server.js'
-import type { ChatAnswer } from '../../demo-app/chat.js'
+import { createHealixQaiApp, type Scenario } from '../../healix-qai-app/server.js'
+import type { ChatAnswer } from '../../healix-qai-app/chat.js'
 
-export async function withDemo<T>(scenario: Scenario, model: string, execute: (url: string) => Promise<T>,
+export async function withHealixQaiApp<T>(scenario: Scenario, model: string, execute: (url: string) => Promise<T>,
   answer?: (question: string) => Promise<ChatAnswer>, completionDelay?: number) {
-  const server = createDemo(scenario, model, answer, completionDelay)
+  const server = createHealixQaiApp(scenario, model, answer, completionDelay)
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   const address = server.address()

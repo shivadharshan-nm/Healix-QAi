@@ -2,8 +2,8 @@ import OpenAI from 'openai'
 import { z } from 'zod'
 import { redactText } from '../workflow/redact.js'
 import { systemPrompt } from '../../evals/dataset.js'
-import type { PolicyId } from '../../demo-app/policy.js'
-import type { ChatAnswer } from '../../demo-app/chat.js'
+import type { PolicyId } from '../../healix-qai-app/policy.js'
+import type { ChatAnswer } from '../../healix-qai-app/chat.js'
 
 export interface ModelProvider {
   id: string

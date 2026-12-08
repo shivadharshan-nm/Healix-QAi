@@ -11,8 +11,9 @@
     "qa": "node --import tsx agent/cli.ts",
     "typecheck": "tsc --noEmit",
     "test:e2e": "node --import tsx agent/cli.ts checks",
-    "demo:app": "node --import tsx demo-app/server.ts",
-    "benchmark": "node --import tsx agent/cli.ts benchmark"
+    "demo:app": "npm run --silent start --",
+    "benchmark": "node --import tsx agent/cli.ts benchmark",
+    "start": "node --import tsx healix-qai-app/server.ts"
   },
   "type": "module",
   "dependencies": {

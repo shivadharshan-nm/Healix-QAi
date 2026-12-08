@@ -1,10 +1,10 @@
 import type { Plan } from '../agent/workflow/run.js'
 
 export const impactCases = [
-  { id: 'refund-policy-stale', scenario: 'stale', path: 'demo-app/policies/refund-v2.json', failures: 3, missed: 0 },
+  { id: 'refund-policy-stale', scenario: 'stale', path: 'healix-qai-app/policies/refund-v2.json', failures: 3, missed: 0 },
   { id: 'unknown-path-product', scenario: 'product', path: 'new/refund-adapter.ts', failures: 2, missed: 0 },
-  { id: 'shipping-cross-feature', scenario: 'product', path: 'demo-app/shipping/support-link.ts', failures: 2, missed: 2 },
-  { id: 'ledger-change', scenario: 'ledger', path: 'demo-app/ledger/post.ts', failures: 1, missed: 0 },
+  { id: 'shipping-cross-feature', scenario: 'product', path: 'healix-qai-app/shipping/support-link.ts', failures: 2, missed: 2 },
+  { id: 'ledger-change', scenario: 'ledger', path: 'healix-qai-app/ledger/post.ts', failures: 1, missed: 0 },
 ] as const satisfies ReadonlyArray<{ id: string; scenario: Plan['scenario']; path: string; failures: number; missed: number }>
 
 export const triageCases = [

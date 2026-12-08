@@ -23,8 +23,8 @@ export function issueAction(run: Run, incident: Incident, observations: Observat
     ? [`Start the support app with policy ${run.versions.policy} and model ${run.versions.model}.`,
       ...rows.map(item => `Run the chatbot case ${item.checkId} in dataset ${run.versions.dataset}.`)]
     : ledger ? ['Start the affected checkout.', 'GET /api/ledger.']
-      : ['Start the affected checkout.', 'GET /api/refund?purchased=2026-05-01 or submit that date on the refund page. The demo clock is 2026-05-15.']
-  if (run.fixture && run.scenario !== 'candidate') reproduction.unshift(`Set QA_SCENARIO=${run.scenario} in the isolated demo.`)
+      : ['Start the affected checkout.', 'GET /api/refund?purchased=2026-05-01 or submit that date on the refund page. The Healix QAi fixture clock is 2026-05-15.']
+  if (run.fixture && run.scenario !== 'candidate') reproduction.unshift(`Set QA_SCENARIO=${run.scenario} in the isolated Healix QAi app.`)
   const unique = (values: string[]) => [...new Set(values)]
   const payload = issueSchema.parse(redact({
     summary: `[QA] ${incident.title.replaceAll('-', ' ')}`,

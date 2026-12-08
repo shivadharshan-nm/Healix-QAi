@@ -10,6 +10,8 @@ test('api.shipping', async ({ request }) => {
 
 test('ui.support.heading', async ({ page }) => {
   await page.goto('/')
+  await expect(page).toHaveTitle('Healix QAi')
+  await expect(page.getByRole('banner')).toHaveText('Healix QAi')
   await expect(page.getByRole('heading', { name: 'Refund an order' })).toBeVisible()
 })
 

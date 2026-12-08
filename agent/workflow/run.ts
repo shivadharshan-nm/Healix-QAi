@@ -15,10 +15,10 @@ import { investigate } from './investigate.js'
 import { redact } from './redact.js'
 import { modeSchema, type Observation, type Run } from './records.js'
 import { writeReport } from './report.js'
-import { withDemo } from './server.js'
+import { withHealixQaiApp } from './server.js'
 import { verifyIncident } from './verify.js'
 import { isolatedCheckout, verifyTimingPatch } from '../flake/doctor.js'
-import { scenarioSchema } from '../../demo-app/server.js'
+import { scenarioSchema } from '../../healix-qai-app/server.js'
 
 export const planSchema = z.object({
   repository: z.string(), base: z.string(), head: z.string(), scenario: scenarioSchema, mode: modeSchema,
@@ -91,7 +91,7 @@ export async function continueRun({ root, output, history }: Workspace, id: stri
       const chatbotProvider = cfg.modelLive ? openAIProvider(cfg.model) : undefined
       const investigator = cfg.investigator ? openAIProvider(cfg.investigator) : undefined
       const answer = chatbotProvider ? modelAnswer(chatbotProvider, run.versions.retrieval === 'refund-v1' ? 'refund-v1' : 'refund-v2') : undefined
-      await withDemo(run.scenario, run.versions.model, async url => {
+      await withHealixQaiApp(run.scenario, run.versions.model, async url => {
         if (!execution) {
           const executed = run.mode === 'selective' ? run.selected : [...run.selected, ...run.skipped]
           const evalIds = executed.filter(item => item.startsWith('eval.'))

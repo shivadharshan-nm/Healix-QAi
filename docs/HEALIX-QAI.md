@@ -61,7 +61,7 @@ The selector always includes smoke checks and directly edited tests. Shared or u
 | [`agent/triage/`](../agent/triage/) | Evidence-backed classification, incident fingerprints, and issue previews |
 | [`agent/flake/`](../agent/flake/) | Isolated Git checkout, replay cohorts, and completion-signal patch verification |
 | [`agent/integrations/`](../agent/integrations/) | Playwright, Promptfoo, OpenAI, SQLite, GitHub and Jira Cloud adapters |
-| [`demo-app/`](../demo-app/) | Refund UI, refund and chat APIs, policy documents, and explicit defect scenarios |
+| [`healix-qai-app/`](../healix-qai-app/) | Refund UI, refund and chat APIs, policy documents, and explicit defect scenarios |
 | [`evals/`](../evals/) and [`tests/`](../tests/) | Eval cases, assertions, reference answers, and product and agent checks |
 | [`benchmark/`](../benchmark/) | Scenario definitions, labels, regression comparisons, and structured scorecard |
 | [`.github/workflows/qa-release.yml`](../.github/workflows/qa-release.yml) | Product gate, PR shadow runs, benchmark, trusted plan, and publish jobs |
@@ -106,11 +106,11 @@ npx playwright install chromium
 npm run typecheck
 npm test
 npm run test:e2e
-npm run qa -- demo
+npm run qa -- walkthrough
 npm run benchmark -- --output .qa/benchmark
 ```
 
-Use `npx playwright install --with-deps chromium` on Linux when system packages are missing. The demo, evals, and benchmark need a loopback listener. Start the standalone refund app with `npm run demo:app` and open [localhost on port 4173](http://127.0.0.1:4173). The demo clock is May 15, 2026. An order from May 1 is on day 14 and an order from April 30 is on day 15. The baseline uses a 30-day window.
+Use `npx playwright install --with-deps chromium` on Linux when system packages are missing. The walkthrough, evals, and benchmark need a loopback listener. Start the Healix QAi app with `npm start` and open [localhost on port 4173](http://127.0.0.1:4173). The refund fixture clock is May 15, 2026. An order from May 1 is on day 14 and an order from April 30 is on day 15. The baseline uses a 30-day window.
 
 ### Analyze a pull request
 

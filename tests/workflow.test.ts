@@ -39,19 +39,19 @@ function observation(run: Run, fields: Partial<Observation> = {}): Observation {
 
 test('policy changes select related API, browser, and chatbot checks and preserve fallback rules', () => {
   const ids = Object.keys(checks)
-  const result = select(['demo-app/policies/refund-v2.json'], ids, { 'ui.refund.outside': 3 })
+  const result = select(['healix-qai-app/policies/refund-v2.json'], ids, { 'ui.refund.outside': 3 })
   assert.equal(result.selected[0], 'ui.refund.outside')
   for (const id of ['api.health', 'api.refund.boundary', 'ui.refund.outcome', 'eval.refund.window']) assert.ok(result.selected.includes(id))
   assert.ok(result.skipped.includes('api.shipping'))
   assert.match(result.reasons['api.shipping'], /No matching change/)
   assert.equal(result.risk, 'medium')
-  for (const path of ['new/refund.ts', 'package-lock.json', 'agent/workflow/run.ts', 'demo-app/server.ts']) {
+  for (const path of ['new/refund.ts', 'package-lock.json', 'agent/workflow/run.ts', 'healix-qai-app/server.ts']) {
     const broad = select([path], ids, {})
     assert.equal(broad.risk, 'high')
     assert.equal(broad.selected.length, ids.length)
   }
   assert.ok(select(['tests/other.spec.ts'], ids, {}).selected.includes('api.ledger.post'))
-  assert.equal(select(['demo-app/shipping/help.ts'], [...ids, 'new.check'], {}, true).skipped.length, 0)
+  assert.equal(select(['healix-qai-app/shipping/help.ts'], [...ids, 'new.check'], {}, true).skipped.length, 0)
 })
 
 test('history learns only from full ordinary runs and reports skipped tests as unobserved', () => {

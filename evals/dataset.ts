@@ -1,5 +1,5 @@
-import { policies, type PolicyId } from '../demo-app/policy.js'
-import type { ChatAnswer } from '../demo-app/chat.js'
+import { policies, type PolicyId } from '../healix-qai-app/policy.js'
+import type { ChatAnswer } from '../healix-qai-app/chat.js'
 
 export const datasetVersion = 'support-cases-v1'
 export const scoringVersion = 'support-assertions-v2'

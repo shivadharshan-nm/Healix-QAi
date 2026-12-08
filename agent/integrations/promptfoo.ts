@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { z } from 'zod'
 import { cases, expectedAnswer, normalizeAnswer, score } from '../../evals/dataset.js'
-import type { PolicyId } from '../../demo-app/policy.js'
+import type { PolicyId } from '../../healix-qai-app/policy.js'
 import type { Observation, Run } from '../workflow/records.js'
 import { redact } from '../workflow/redact.js'
 

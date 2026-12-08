@@ -3,7 +3,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writ
 import { resolve } from 'node:path'
 import type { Action, Incident, Observation, Run } from '../workflow/records.js'
 import { executePlaywright } from '../integrations/playwright.js'
-import { withDemo } from '../workflow/server.js'
+import { withHealixQaiApp } from '../workflow/server.js'
 import { completionPatch, patchFile, patchSchema, refundTest, seedTimingFixture } from './patch.js'
 import { digest } from '../triage/classify.js'
 
@@ -12,7 +12,7 @@ export function isolatedCheckout(root: string, folder: string, run: Run, fixture
   const tree = mkdtempSync(resolve(folder, 'checkout-'))
   try {
     if (run.fixture && run.head === 'working-tree') {
-      for (const path of ['package.json', 'tsconfig.json', 'playwright.config.ts', 'tests', 'demo-app']) {
+      for (const path of ['package.json', 'tsconfig.json', 'playwright.config.ts', 'tests', 'healix-qai-app']) {
         cpSync(resolve(root, path), resolve(tree, path), { recursive: true })
       }
     } else {
@@ -51,7 +51,7 @@ export async function verifyTimingPatch(context: {
       const broken = label.endsWith('broken')
       const delay = label.endsWith('fast') ? 0 : 700
       const cohortRun: Run = { ...run, scenario: broken ? 'product' : 'candidate' }
-      const result = await withDemo(cohortRun.scenario, run.versions.model, url => executePlaywright({
+      const result = await withHealixQaiApp(cohortRun.scenario, run.versions.model, url => executePlaywright({
         root: checkout.tree, output: resolve(privateDir, label.replace('/', '-')), url,
         run: cohortRun, ids: [refundTest],
         replay: { attempt: 1, repeat: 2, comparable: `completion-delay=${delay}; ${label}` },

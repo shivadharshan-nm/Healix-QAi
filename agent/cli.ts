@@ -1,10 +1,10 @@
 import { parseArgs } from 'node:util'
 import { resolve } from 'node:path'
 import { z } from 'zod'
-import { benchmark, demo, localPlan } from '../benchmark/run.js'
+import { benchmark, localPlan, localRepository, walkthrough } from '../benchmark/run.js'
 import { compareEvalRuns } from '../evals/compare.js'
 import { fixtureModels } from '../evals/dataset.js'
-import { scenarioSchema } from '../demo-app/server.js'
+import { scenarioSchema } from '../healix-qai-app/server.js'
 import { FakePublisher } from './integrations/fake.js'
 import { githubApi } from './integrations/github.js'
 import { History } from './integrations/history.js'
@@ -32,7 +32,7 @@ const required = (value: string | undefined, flag: string) => {
 }
 const json = (value: unknown) => console.log(JSON.stringify(value, null, 2))
 const help = `Healix QAi
-  demo                                           Three runs with report, Jira and draft PR previews
+  walkthrough                                    Three runs with report, Jira and draft PR previews
   checks [--scenario candidate]                   Full Playwright product gate
   evaluate [--model fixture-stable]              Full Promptfoo evaluation
   analyze --base SHA --head SHA --repository OWNER/REPO [--mode shadow|selective|full]
@@ -45,7 +45,8 @@ const help = `Healix QAi
 
 async function main(workspace: Workspace) {
   const { root, output, history } = workspace
-  if (command === 'demo') return json(await demo(workspace))
+  if (command === 'walkthrough') return json(await walkthrough(workspace))
+  if (command === 'demo') return json(await walkthrough(workspace, 'local/refund-demo'))
   if (command === 'benchmark') return json(await benchmark(workspace))
   if (command === 'compare') return json(compareEvalRuns(history, required(values.baseline, '--baseline'), required(values.candidate, '--candidate')))
   if (command === 'publish') {
@@ -98,7 +99,7 @@ async function main(workspace: Workspace) {
   }
 
   if (!['analyze', 'evaluate', 'checks'].includes(command)) throw new Error(help)
-  const repository = repositorySchema.parse(values.repository ?? process.env.GITHUB_REPOSITORY ?? 'local/refund-demo')
+  const repository = repositorySchema.parse(values.repository ?? process.env.GITHUB_REPOSITORY ?? localRepository)
   let paths = values.path ?? []
   const scenario = scenarioSchema.parse(values.scenario ?? 'candidate')
   let base = currentHead(root)

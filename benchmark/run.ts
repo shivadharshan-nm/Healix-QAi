@@ -11,17 +11,19 @@ import { currentHead } from '../agent/workflow/git.js'
 import { patchSchema } from '../agent/flake/patch.js'
 import { impactCases, triageCases } from './cases.js'
 
+export const localRepository = 'local/healix-qai'
+
 export function localPlan(workspace: Workspace): Plan {
   const head = currentHead(workspace.root)
   return {
-    repository: 'local/refund-demo', base: head, head, scenario: 'candidate', mode: 'shadow',
+    repository: localRepository, base: head, head, scenario: 'candidate', mode: 'shadow',
     model: 'fixture-stable', modelLive: false, fixture: true, partition: 'ordinary', scope: 'all',
-    paths: ['demo-app/policies/refund-v2.json'],
+    paths: ['healix-qai-app/policies/refund-v2.json'],
   }
 }
 
-export async function demo(workspace: Workspace) {
-  const plan = localPlan(workspace)
+export async function walkthrough(workspace: Workspace, repository = localRepository) {
+  const plan = { ...localPlan(workspace), repository }
   const baseline = await startRun(workspace, { ...plan, scenario: 'baseline', mode: 'full' })
   const candidate = await startRun(workspace, { ...plan, scenario: 'stale' })
   const timing = await startRun(workspace, { ...plan, scenario: 'slow', flakeFixture: true, scope: 'tests' })

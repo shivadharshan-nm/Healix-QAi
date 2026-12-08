@@ -1,6 +1,6 @@
 import { cases } from '../../evals/dataset.js'
 
-export const impactVersion = 'support-impact-v1'
+export const impactVersion = 'support-impact-v2'
 
 export const testMap = {
   'api.health': { file: 'tests/other.spec.ts', feature: 'smoke' },
@@ -20,11 +20,11 @@ const evalMap = Object.fromEntries(cases.map(item => [item.id, {
 export const checks: Record<string, { file: string; feature: string }> = { ...testMap, ...evalMap }
 
 export const featurePaths = [
-  { route: /^demo-app\/policies\/[^/]+\.json$/, features: ['refund'], factor: 'Refund policy content' },
-  { route: /^demo-app\/chat\.ts$/, features: ['refund', 'chat'], factor: 'Support chatbot behavior' },
-  { route: /^demo-app\/shipping\//, features: ['shipping'], factor: 'Shipping change' },
-  { route: /^demo-app\/ledger\//, features: ['ledger'], factor: 'Ledger change' },
-  { route: /^demo-app\/navigation\//, features: ['navigation'], factor: 'Navigation change' },
+  { route: /^healix-qai-app\/policies\/[^/]+\.json$/, features: ['refund'], factor: 'Refund policy content' },
+  { route: /^healix-qai-app\/chat\.ts$/, features: ['refund', 'chat'], factor: 'Support chatbot behavior' },
+  { route: /^healix-qai-app\/shipping\//, features: ['shipping'], factor: 'Shipping change' },
+  { route: /^healix-qai-app\/ledger\//, features: ['ledger'], factor: 'Ledger change' },
+  { route: /^healix-qai-app\/navigation\//, features: ['navigation'], factor: 'Navigation change' },
 ] as const
 
-export const sharedPath = /^(?:demo-app\/(?:server|policy)\.ts$|agent\/|evals\/|package(?:-lock)?\.json$|tsconfig\.json$|playwright\.config\.ts$|\.github\/|tests\/(?:helpers|fixtures)\/)/
+export const sharedPath = /^(?:healix-qai-app\/(?:server|policy)\.ts$|agent\/|evals\/|package(?:-lock)?\.json$|tsconfig\.json$|playwright\.config\.ts$|\.github\/|tests\/(?:helpers|fixtures)\/)/

@@ -6,7 +6,7 @@ Given a pull request, Healix QAi selects checks, runs Playwright and Promptfoo, 
 
 ## Setup
 
-Use Node.js 24, npm, Git 2.41 or later, and `tar`. The canonical repository uses SHA-256 Git object IDs. The default demo and benchmark use local fixtures and need no model or publishing credentials.
+Use Node.js 24, npm, Git 2.41 or later, and `tar`. The canonical repository uses SHA-256 Git object IDs. The walkthrough and benchmark use local fixtures and need no model or publishing credentials.
 
 ```sh
 git clone https://github.com/shivadharshan-nm/Healix-QAi.git
@@ -18,31 +18,35 @@ npm test
 npm run test:e2e
 ```
 
-On a Linux runner without Chromium system dependencies, use `npx playwright install --with-deps chromium`. To open the correct-by-default app, run `npm run demo:app` and visit [the local support app](http://127.0.0.1:4173).
+On a Linux runner without Chromium system dependencies, use `npx playwright install --with-deps chromium`. To open Healix QAi, run `npm start` and visit [the local app](http://127.0.0.1:4173).
 
-The demo clock is May 15, 2026. April 15 is day 30 and May 1 is day 14. April 30 is day 15. The baseline approves a 20-day-old order and the candidate denies it. Both policy windows include their last day. `baseline`, `stale`, `slow`, `product`, `ledger`, `environment`, and `ambiguous` are explicit fixture scenarios. The timing race removes one wait in a temporary checkout. The regular browser test waits for the completion signal.
+The refund fixture clock is May 15, 2026. April 15 is day 30 and May 1 is day 14. April 30 is day 15. The baseline approves a 20-day-old order and the candidate denies it. Both policy windows include their last day. `baseline`, `stale`, `slow`, `product`, `ledger`, `environment`, and `ambiguous` are explicit fixture scenarios. The timing race removes one wait in a temporary checkout. The regular browser test waits for the completion signal.
+
+Use `HEALIX_QAI_PORT` to set a different port. Earlier setups can still use `npm run demo:app` and `DEMO_PORT`.
 
 ## Working through a PR
 
-Run the demo from a clean checkout. It generates a passing 30-day baseline, a stale-policy candidate, and the verified timing investigation.
+Run the Healix QAi walkthrough from a clean checkout. It generates a passing 30-day baseline, a stale-policy candidate, and the verified timing investigation.
 
 ```sh
 mkdir -p .qa
-npm run --silent qa -- demo --output .qa/walkthrough > .qa/walkthrough.json
+npm run --silent qa -- walkthrough --output .qa/walkthrough > .qa/walkthrough.json
 cat .qa/walkthrough.json
 ```
 
+The earlier `npm run qa -- demo` command also remains available.
+
 1. Open the reported `report.md` and `report.json` paths. In the stale candidate, the API and browser enforce 14 days. Promptfoo records the chatbot's 30-day answer, the expected citation, the retrieved `refund-v1` document, and the failed assertion. The comparison links the baseline and candidate run IDs.
 2. The stale candidate proposes one Jira issue with reproduction steps and evidence for the related eval failures. The timing fixture proposes one draft PR after the same healthy app passes with both delay settings and the patched test still fails against the broken app.
-3. Preview the actions, then use the fake publisher to exercise both write paths. Repeat the Jira publish command to confirm it returns the same key. The demo's deliberately failing runs remain failed.
+3. Preview the actions, then use the fake publisher to exercise both write paths. Repeat the Jira publish command to confirm it returns the same key. The walkthrough's deliberately failing runs remain failed.
 
 ```sh
 HEAD_SHA=$(node -p "require('./.qa/walkthrough.json').candidate.run.head")
 JIRA_ACTION=$(node -p "require('./.qa/walkthrough.json').jira[0].id")
 DRAFT_ACTION=$(node -p "require('./.qa/walkthrough.json').draft[0].id")
-npm run qa -- publish --output .qa/walkthrough --repository local/refund-demo --head "$HEAD_SHA" --id "$JIRA_ACTION"
-npm run qa -- publish --output .qa/walkthrough --repository local/refund-demo --head "$HEAD_SHA" --id "$JIRA_ACTION" --apply
-npm run qa -- publish --output .qa/walkthrough --repository local/refund-demo --head "$HEAD_SHA" --id "$DRAFT_ACTION" --apply
+npm run qa -- publish --output .qa/walkthrough --repository local/healix-qai --head "$HEAD_SHA" --id "$JIRA_ACTION"
+npm run qa -- publish --output .qa/walkthrough --repository local/healix-qai --head "$HEAD_SHA" --id "$JIRA_ACTION" --apply
+npm run qa -- publish --output .qa/walkthrough --repository local/healix-qai --head "$HEAD_SHA" --id "$DRAFT_ACTION" --apply
 ```
 
 For an actual PR, use a clean checkout at the PR head with its base history fetched. `--base` and `--head` take full commit SHAs. A failing primary assertion or execution error produces a nonzero exit code even if a replay passes or a patch verifies.
@@ -56,7 +60,7 @@ npm run qa -- analyze --base "$BASE_SHA" --head "$HEAD_SHA" --repository "$OWNER
 For a simulated refund-policy PR or unmapped change, use `--path` in place of a Git range. In shadow mode the report computes what selective execution would miss, while executing full coverage.
 
 ```sh
-npm run qa -- analyze --path demo-app/policies/refund-v2.json --scenario stale
+npm run qa -- analyze --path healix-qai-app/policies/refund-v2.json --scenario stale
 npm run qa -- analyze --path new/refund-adapter.ts --scenario product
 ```
 
@@ -104,7 +108,7 @@ npm run qa -- analyze --base "$BASE_SHA" --head "$HEAD_SHA" --repository "$OWNER
 
 In GitHub, configure the `qa-publishing` environment with required reviewers and restrict deployment to the default branch. Dispatch **Healix QAi** on that branch at the approved head, with the comparison base SHA and **apply** off. Review the redacted report and action ID. Dispatch again at the same head with the action ID and **apply** on. The read-only plan job regenerates and validates the action. The protected publish job consumes the plan from that same workflow run. Credentials are scoped to the final publish step.
 
-For a trusted local publishing checkout, use the same configured repository and head for the plan and action, and set the trusted environment values above. A draft PR requires the patch to have verified against the real committed test and the target branch to remain at that exact commit. An explicit `--delay 700` can expose an existing completion race. The fake demo overlay is only eligible for fake publication.
+For a trusted local publishing checkout, use the same configured repository and head for the plan and action, and set the trusted environment values above. A draft PR requires the patch to have verified against the real committed test and the target branch to remain at that exact commit. An explicit `--delay 700` can expose an existing completion race. The synthetic timing fixture is only eligible for fake publication.
 
 ```sh
 npm run qa -- publish --id "$REVIEWED_ACTION_ID" --repository "$OWNER_REPO" --head "$HEAD_SHA" --real

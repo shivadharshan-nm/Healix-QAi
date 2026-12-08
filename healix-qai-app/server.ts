@@ -9,7 +9,8 @@ export type Scenario = z.infer<typeof scenarioSchema>
 export const day = z.iso.date()
 
 const html = `<!doctype html>
-<html lang="en"><meta charset="utf-8"><title>Healix Support</title>
+<html lang="en"><meta charset="utf-8"><title>Healix QAi</title>
+<header>Healix QAi</header>
 <main><h1>Refund an order</h1>
 <form id="refund"><label>Purchase date <input name="purchased" type="date" value="${purchaseDate}" required></label>
 <button>Request refund</button></form>
@@ -64,7 +65,7 @@ function query(req: IncomingMessage) {
   return new URL(req.url ?? '/', 'http://localhost')
 }
 
-export function createDemo(scenario: Scenario = 'candidate', model = 'fixture-stable',
+export function createHealixQaiApp(scenario: Scenario = 'candidate', model = 'fixture-stable',
   answer?: (question: string) => Promise<ChatAnswer>, completionDelay?: number) {
   const active = scenario === 'baseline' ? 'refund-v1' : 'refund-v2'
   const retrieved = scenario === 'stale' ? 'refund-v1' : active
@@ -108,6 +109,6 @@ export function createDemo(scenario: Scenario = 'candidate', model = 'fixture-st
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const scenario = scenarioSchema.parse(process.env.QA_SCENARIO ?? 'candidate')
-  const port = z.coerce.number().int().min(1).max(65535).parse(process.env.DEMO_PORT ?? 4173)
-  createDemo(scenario).listen(port, '127.0.0.1', () => console.log(`Refund demo at http://127.0.0.1:${port}`))
+  const port = z.coerce.number().int().min(1).max(65535).parse(process.env.HEALIX_QAI_PORT ?? process.env.DEMO_PORT ?? 4173)
+  createHealixQaiApp(scenario).listen(port, '127.0.0.1', () => console.log(`Healix QAi at http://127.0.0.1:${port}`))
 }

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { scenarioSchema } from '../../demo-app/server.js'
+import { scenarioSchema } from '../../healix-qai-app/server.js'
 
 export const modeSchema = z.enum(['shadow', 'selective', 'full'])
 export const versionSchema = z.object({

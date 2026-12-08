@@ -9,5 +9,5 @@
     "skipLibCheck": true,
     "resolveJsonModule": true
   },
-  "include": ["agent/**/*.ts", "demo-app/**/*.ts", "evals/**/*.ts", "benchmark/**/*.ts", "tests/**/*.ts", "playwright.config.ts"]
+  "include": ["agent/**/*.ts", "healix-qai-app/**/*.ts", "evals/**/*.ts", "benchmark/**/*.ts", "tests/**/*.ts", "playwright.config.ts"]
 }
