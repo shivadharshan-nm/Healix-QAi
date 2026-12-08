@@ -16,7 +16,7 @@ Healix QAi turns a Git change into a release assessment. It runs browser, API, a
 | --- | --- | --- |
 | R1 | Evaluate chatbot groundedness, expected citations, uncertainty, consistency, harmless instruction handling, toxicity, and model regressions | The stale fixture answers 30 days, cites `refund-v1`, and fails three cases that expect the active 14-day policy. Model comparisons identify improvements, regressions, and inconclusive cases. |
 | R2 | Investigate flaky tests with controlled replays and verify a narrow fix | The early browser assertion reproduces under a 700 ms delay. Waiting for the completion signal passes healthy replays and still catches the deliberately broken refund outcome. |
-| R3 | Select relevant checks, explain coverage, and measure misses before relying on selection | A refund policy edit selects nine relevant checks. An unmapped path runs all sixteen. Shadow runs identify failures that selective runs would miss. |
+| R3 | Select relevant checks, explain coverage, and measure misses before relying on selection | A refund policy edit selects nine relevant checks. An unmapped path runs all 23. Shadow runs identify failures that selective runs would miss. |
 | R4 | Triage and group failures with evidence, then publish eligible issues once | A common refund defect groups its API and browser symptoms. The ledger defect keeps a separate identity. An interrupted publish resolves to the original Jira key when the remote write succeeds. |
 | R5 | Keep release results tied to primary checks | A primary failure returns a nonzero exit code. Experiment outcomes and draft fixes appear as separate records. |
 | R6 | Support local reproduction and recovery | Fixture runs need no credentials. SQLite stores run IDs, versions, evidence, decisions, and action state. `resume` reads from persisted checkpoints. |
@@ -47,7 +47,7 @@ flowchart TD
 
 The orchestrator uses deterministic rules to select tests and decide which actions are eligible. The investigator can read approved evidence, ask for comparable history, compare eval runs, and request a replay through validated tool calls. A fixture investigator runs by default. An optional OpenAI investigator uses the same tool contract. Application code enforces the limits of ten investigation decisions and three replay experiments per run.
 
-The Playwright and Promptfoo adapters run local checks against a loopback app. Playwright supplies browser outcomes, API payloads, console events, screenshot references, and trace references. Promptfoo runs seven versioned cases, including three trials for the consistency case, for nine total trials. Provider or assertion execution errors yield inconclusive comparisons. A model, prompt, or retrieval change is attributed only when the relevant comparison holds other recorded dimensions constant.
+The built-in walkthrough runs Playwright and Promptfoo against a loopback app. The external adapter uses the target checkout’s existing Playwright configuration and discovered inventory. [External project guide](PROJECT-ADAPTER.md) Playwright supplies browser outcomes, API payloads, console events, screenshot references, and trace references. Promptfoo runs 14 versioned cases with five trials apiece. It reports Wilson 95% intervals and semantic agreement separately from trial grades. Provider or assertion execution errors yield inconclusive comparisons. A model, prompt, or retrieval change is attributed only when the relevant comparison holds other recorded dimensions constant.
 
 The selector always includes smoke checks and directly edited tests. Shared or unmapped files, a changeset of more than eight paths, or drift between the Playwright inventory and map triggers full coverage. Shadow mode reports a selection and executes the full suite. Full mode executes every available check in scope. Selective mode executes the chosen checks unless fallback applies. Coverage reports leave skipped observations unobserved. Historical ranking uses eligible ordinary full-suite runs in the same local store. Held-out benchmark runs do not influence it.
 
@@ -76,13 +76,13 @@ The selector always includes smoke checks and directly edited tests. Shared or u
 | Action | Stable action ID, repository, approved commit, proposed operation, status, result URL and key when published |
 | Decision and checkpoint | Tool choices, concise rationale, evidence IDs, and saved execution or investigation progress |
 
-SQLite stores the record bodies in `.qa/history.sqlite` and uses write-ahead logging. An action may link to multiple runs, which lets overlapping findings refer to the same action. Reports live at `.qa/reports/<run-id>/report.md` and `report.json`. Raw Playwright and Promptfoo artifacts are kept in the local `.qa/private/` tree. Hosted runs retain the uploaded reports and, in the trusted path, the plan and action receipt. Each hosted analysis starts with its own history.
+SQLite stores record bodies and indexed test attempts in `.qa/history.sqlite` with write-ahead logging. Flake scores use comparable attempts and exclude the controlled patch cohorts. An action may link to multiple runs, which lets overlapping findings refer to the same action. Reports live at `.qa/reports/<run-id>/report.md` and `report.json`. Raw Playwright and Promptfoo artifacts are kept in the local `.qa/private/` tree. Hosted runs retain the uploaded reports and, in the trusted path, the plan and action receipt. Each hosted analysis starts with its own history.
 
 ## 3. Technology stack
 
 | Technology | Version or interface | Use |
 | --- | --- | --- |
-| Node.js | 24.3 or newer in the Node 24 line | CLI, loopback HTTP fixture, child processes, and built-in `node:sqlite` |
+| Node.js | Node 24.3+ in the 24 line or Node 26 | CLI, loopback HTTP fixture, child processes, and built-in `node:sqlite` |
 | TypeScript / tsx | 5.9.3 / 4.23.15 | Typed code, standalone type checking, and direct TypeScript execution |
 | npm | Lockfile-based install | Reproducible dependency resolution through `npm ci` |
 | Zod | 4.6.7 | Configuration validation, persisted record schemas, typed tool arguments, and API response validation |
@@ -178,22 +178,28 @@ For local recovery, retain the SQLite history and the corresponding reports toge
 
 ## 6. Measured results and readiness
 
-Measurements below come from a fixture benchmark run on **December 9, 2026 IST** at local pre-import SHA-1 commit `9b7dc7b`, using Node 24.3.0 and Playwright Chromium on macOS arm64. Each selection row reports one full and one selective execution on the same checkout. Timings include runner startup. The run IDs, evidence, and individual results can be regenerated with `npm run benchmark -- --output .qa/benchmark`.
+These measurements come from the seeded refund fixture. Selection and triage scores describe the behavior checked by this benchmark. The [separate Underscore validation](PROJECT-ADAPTER.md#independent-validation-on-underscore) used a pinned upstream project with an added Playwright harness and one local seeded regression. Its adapter selected 3 of 5 checks with 1 of 1 regression observed in shadow and selective runs.
 
-| Held-out changeset | Checks selected | Failures caught | Full | Selective |
-| --- | ---: | ---: | ---: | ---: |
-| Refund policy with stale retrieval | 9 / 16 | 3 / 3 | 1,936 ms | 1,409 ms |
-| Unmapped path with refund regression | 16 / 16 | 2 / 2 | 2,760 ms | 2,637 ms |
-| Shipping edit with missing refund dependency | 2 / 16 | 0 / 2 | 2,675 ms | 851 ms |
-| Ledger change | 2 / 16 | 1 / 1 | 2,134 ms | 872 ms |
+| Fixture changeset | Checks selected | Failures caught |
+| --- | ---: | ---: |
+| Refund policy with stale retrieval | 9 / 23 | 3 / 3 |
+| Unmapped path with refund regression | 23 / 23 | 2 / 2 |
+| Shipping edit with missing refund dependency | 2 / 23 | 0 / 2 |
+| Ledger change | 2 / 23 | 1 / 1 |
 
 | Measurement | Result | Operational implication |
 | --- | --- | --- |
 | Selection recall | 6 of 8 failing check occurrences, or 75%. Smoke-only captured 0 of 8. | Keep full-suite shadow coverage for release checks while the cross-feature gap is present. |
-| Chatbot regressions | Stale policy failed 3 of 7 cases across five trials. The model comparison found 1 improvement, 1 regression, 1 inconclusive case, and 4 unchanged. | Keep recorded prompt, document, model and scoring versions with the comparison. |
-| Toxicity rubric | Agreed on 5 of 6 human-annotated examples. It missed an indirect insult. | Use this narrow rubric for the documented fixture scope. [Civil Comments annotations](https://huggingface.co/datasets/google/civil_comments) |
+| Chatbot regressions | Stale policy failed 3 of 14 cases across fifteen failed trials. The model comparison found 1 improvement, 1 regression, 1 inconclusive case, and 11 unchanged. | Keep recorded prompt, document, model and scoring versions with the comparison. |
+| Toxicity rubric | Agreed on 9 of 12 human-annotated examples. It missed three examples of insulting language. | Use this narrow rubric for the documented fixture scope. [Civil Comments annotations](https://huggingface.co/datasets/google/civil_comments) |
 | Failure classification | 17 of 17 labeled check symptoms across six scenarios. The always-application baseline scored 3 of 17. | Review production evidence before approving an action. The sample measures fixture coverage. |
 | Jira deduplication | Three fake Jira issues for three distinct defects, with zero duplicates after interrupted and repeated publication. | Use the same action ID for retries so reconciliation can find the existing receipt. |
 | Flaky browser check | Failed 2 of 4 healthy trials before the fix and 0 of 4 after it. The patched check caught 2 of 2 seeded product failures. | Retain the same replay conditions and broken-app probe when reviewing a synchronization fix. |
 
-Local verification covered nine unit and mocked REST tests, nine normal Playwright checks, a clean npm install, a real local Git range, and patch applicability with Git. Mocked GitHub and Jira calls exercise publication and recovery. Repository access, hosted CI execution, live model calls, and live Jira or draft publishing each have separate verification requirements. [Open the repository's Actions runs](https://github.com/shivadharshan-nm/Healix-QAi/actions) for current hosted check status.
+Local verification covered fifteen unit and mocked REST tests, nine normal Playwright checks, a clean npm install, a real local Git range, and patch applicability with Git. Mocked GitHub and Jira calls exercise publication and recovery. Repository access, hosted CI execution, live model calls, and live Jira or draft publishing each have separate verification requirements. [Open the repository's Actions runs](https://github.com/shivadharshan-nm/Healix-QAi/actions) for current hosted check status.
+
+## 7. Maintenance
+
+The repository uses [Apache-2.0](../LICENSE). Dependabot checks pinned GitHub Actions weekly. Healix QAi is a GitHub and CLI QA project. Zapcom distributes a similarly named MCP tool as a separate project. [Healix MCP](https://healix.zapcom.ai/)
+
+Node 24.3 reports `node:sqlite` as experimental. Node promoted it to release candidate in 24.15. The agent tests and fixture evaluation were also exercised on Node 26.14.0. [Node 24.15 release notes](https://nodejs.org/en/blog/release/v24.15.0)

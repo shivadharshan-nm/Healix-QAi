@@ -2,11 +2,13 @@
 
 Given a pull request, Healix QAi selects checks, runs Playwright and Promptfoo, investigates failures, verifies follow-ups, and records the results in SQLite. It can preview and publish a deduplicated Jira issue or a verified draft fix PR. CI defaults to full-suite shadow analysis and keeps a separate product gate.
 
-[Project requirements, architecture, build, and production guide](docs/HEALIX-QAI.md)
+[Project guide](docs/HEALIX-QAI.md) · [Use another Playwright project](docs/PROJECT-ADAPTER.md) · [Apache-2.0 license](LICENSE)
+
+![Healix QAi refund app and stale-policy evidence](docs/media/healix-qai.gif)
 
 ## Setup
 
-Use Node.js 24, npm, Git 2.41 or later, and `tar`. The canonical repository uses SHA-256 Git object IDs. The walkthrough and benchmark use local fixtures and need no model or publishing credentials.
+Use Node.js 24.3+ or Node.js 26, npm, Git 2.41 or later, and `tar`. The canonical repository uses SHA-256 Git object IDs. The walkthrough and benchmark use local fixtures and need no model or publishing credentials.
 
 ```sh
 git clone https://github.com/shivadharshan-nm/Healix-QAi.git
@@ -83,11 +85,13 @@ select → execute → record primary observations → investigate → verify �
               ↘ SQLite run, observations, incidents, actions, decisions and checkpoints ↗
 ```
 
-- **Impact.** The versioned map links paths to features and feature checks across Playwright and Promptfoo. Smoke checks and edited check files are included. An unknown path, shared dependency or configuration, broad changeset, or drift in the Playwright inventory triggers full coverage. Shadow mode measures missed failures against the full suite. Skipped checks in a selective run are unobserved. Ranking uses prior ordinary, complete full-suite runs in the same repository. Held-out benchmark runs are excluded.
-- **Evals.** Promptfoo runs seven cases and nine trials against the chatbot endpoint. Dataset, prompt, model, expected policy, retrieval, assertion, and impact versions are persisted. Independent reference answers enforce expected citations and explicit uncertainty. Two harmless instruction-following cases use fixed synthetic text. Three repeated answers check consistency. The narrow toxicity rubric uses six human-annotated examples from the CC0 Civil Comments validation split. The fixture keeps row IDs and rounded annotator fractions and treats a fraction of at least 0.5 as toxic. [Civil Comments dataset card](https://huggingface.co/datasets/google/civil_comments) Deterministic assertions cover this dataset. A provider or assertion runner error is inconclusive for comparisons. Attribution requires one changed dimension on the same head and environment.
-- **Investigation.** The investigator uses Zod tools to read incident evidence, query related history, compare eval runs, or request a bounded replay. Each run permits up to ten investigator decisions and three replay experiments. Tests and grading rules are defined in code. The doctor varies only completion delay for healthy cohorts, repeats the original assertion after the change, and runs the patched test against the broken app. Its only publishable edit is a wait for the existing completion signal in the refund test.
-- **Triage.** Records link normalized assertions, response bodies, console events, timings, screenshots, traces, and eval results. The rules use endpoint and observed behavior to group matching symptoms and distinguish unrelated failures. A test can attach fixture ownership evidence to identify shared state, while comparable passing and failing product repeats establish intermittence. A comparable replay must reproduce an application or AI failure before it can generate a Jira action. Environment or ambiguous incidents remain in the report.
-- **Storage.** `.qa/history.sqlite` contains the shared records for a local workspace. Human and machine reports are under `.qa/reports/<run-id>/`. Raw Playwright binaries and private Promptfoo files stay under `.qa/private/`. CI uploads the redacted report and uses an isolated history for each workflow execution. Treat local raw artifacts as private.
+- **Impact.** The built-in fixture has a versioned map. The external adapter discovers Playwright projects, suites, and test files and applies a user-supplied map. Shadow mode reports proposed misses against full coverage.
+- **Evals.** Promptfoo runs 14 cases with five trials apiece in a separate process and directory for each invocation. Deterministic scoring extracts policy facts, eligibility, citations, and uncertainty. Pass rates use Wilson 95% intervals. Semantic agreement is recorded independently of individual trial grades. The toxicity rubric is narrow and agreed with nine of twelve human annotations. [Civil Comments dataset card](https://huggingface.co/datasets/google/civil_comments)
+- **Investigation.** The investigator can read evidence, query history, compare evals, or request bounded replays. Normalized test attempts support flake scores on comparable runs. The external adapter can verify two constrained timing edits in five cohorts. Only the refund synchronization patch currently supports automatic draft PRs.
+- **Triage.** External tests can attach a stable component, operation, and failure code. The agent groups matching signatures and links the observed evidence. Unknown causes stay unknown unless supported by evidence.
+- **Storage.** SQLite keeps observations, normalized test results, and an action ledger. Redacted reports are under `.qa/reports/<run-id>/`. Raw runner artifacts stay local under `.qa/private/`.
+
+Resource-aware worker counts are available through the Playwright adapter. Eval responses are deliberately fetched per trial. A general test-data manager and LLM response cache are outside the current scope.
 
 ## Configured providers and publishing
 
@@ -119,20 +123,22 @@ Each Jira action uses a stable fingerprint label and a GitHub tag claim. The pub
 
 The REST adapters use the published service interfaces. [Jira Cloud issue create](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/) · [Jira enhanced JQL search](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-search/) · [GitHub Git database](https://docs.github.com/en/rest/guides/using-the-rest-api-to-interact-with-your-git-database) · [GitHub pull requests](https://docs.github.com/en/rest/pulls/pulls) · [Promptfoo Node API](https://www.promptfoo.dev/docs/usage/node-package/)
 
-## Measured fixture results
+## Measured results
 
-Run `npm run benchmark -- --output .qa/benchmark` to generate `.qa/benchmark/benchmark.json`. The scorecard includes run IDs, evidence IDs, the per-case diff in chatbot outcomes, and actual elapsed times. The held-out changesets use explicit fixture paths and app scenarios on the same checkout. The cross-feature scenario intentionally exercises a missing mapping. Each timing below is one selected and one full execution on macOS arm64 with Node 24.3.0. Timings include Playwright and Promptfoo execution, including runner startup. They vary by machine.
+The independent Underscore validation selected **3 of 5** checks and caught the one seeded regression in both shadow and selective modes. The test harness was added to a pinned upstream checkout. [Method and reproduction](docs/PROJECT-ADAPTER.md#independent-validation-on-underscore)
 
-| Held-out PR scenario | Checks selected | Failures caught | Full | Selective |
-| --- | ---: | ---: | ---: | ---: |
-| Refund policy with stale retrieval | 9 of 16 | 3 of 3 | 1,936 ms | 1,409 ms |
-| Unmapped change with refund regression | 16 of 16 | 2 of 2 | 2,760 ms | 2,637 ms |
-| Shipping change with an unmapped refund dependency | 2 of 16 | 0 of 2 | 2,675 ms | 851 ms |
-| Ledger change | 2 of 16 | 1 of 1 | 2,134 ms | 872 ms |
+Run `npm run benchmark -- --output .qa/benchmark` for the separate refund **fixture** benchmark. These scenarios exercise the same behavior the fixture rules were written to recognize. They measure coverage on this dataset and change map.
 
-- **Evaluation.** Stale retrieval regressed 3 of 7 cases, spanning 5 failed trials. The fixture model comparison produced 1 improvement, 1 regression, 1 inconclusive case, and 4 unchanged cases. The toxicity rubric agreed with 5 of 6 human-annotated examples and missed one indirect insult.
-- **Impact.** Captured 6 of 8 failing check occurrences, for 75% recall. The always-run smoke check alone captured 0 of 8. Full coverage observed both missed failures.
-- **Triage.** Classified 17 of 17 labeled check symptoms across six scenarios. An always-application classifier would have scored 3 of 17. Two refund symptoms led to one Jira issue. Three distinct defects produced three fake Jira issues and zero duplicates after a lost response and repeated publication.
-- **Flake.** The original test failed 2 of 4 healthy trials, all at 700 ms. The patched test failed 0 of 4 healthy trials. The broken app failed 2 of 2 trials after the patch. The original run remained failed and one fake draft PR was recorded.
+| Fixture change | Checks selected | Failures caught |
+| --- | ---: | ---: |
+| Stale refund policy | 9 / 23 | 3 / 3 |
+| Unmapped change | 23 / 23 | 2 / 2 |
+| Shipping edit with a missing refund dependency | 2 / 23 | 0 / 2 |
+| Ledger change | 2 / 23 | 1 / 1 |
 
-The benchmark guards fixture behavior with assertions and includes a simple baseline where meaningful. It measures this dataset and change map only. GitHub and Jira REST verification uses mocked HTTP transports and the recorded benchmark uses fake publishers. Live OpenAI, GitHub, Jira, and hosted Actions execution require configured credentials and repository access.
+- **Selection.** Captured 6 of 8 failing check occurrences. Full coverage found both missed failures.
+- **Evaluation.** Stale retrieval regressed 3 of 14 cases across 15 failed trials. The scripted model comparison found one improvement, one regression, one inconclusive case, and eleven unchanged cases.
+- **Triage.** The refund fixture classified 17 of 17 labeled check symptoms. The simulated publisher created three Jira issues with zero duplicates.
+- **Flake.** The original browser check failed 2 of 4 healthy trials. The patched check passed all four and caught 2 of 2 seeded product failures.
+
+The scorecard records individual runs, evidence, and elapsed times. These local timings are exploratory. Live OpenAI, GitHub, and Jira publication require a configured environment. [License](LICENSE)

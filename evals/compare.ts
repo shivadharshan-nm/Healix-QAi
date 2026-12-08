@@ -1,13 +1,28 @@
 import type { History } from '../agent/integrations/history.js'
 import type { Observation } from '../agent/workflow/records.js'
 
+export function wilson(successes: number, count: number) {
+  if (!count) return null
+  const z = 1.96
+  const p = successes / count
+  const denominator = 1 + z ** 2 / count
+  const center = p + z ** 2 / (2 * count)
+  const spread = z * Math.sqrt((p * (1 - p) + z ** 2 / (4 * count)) / count)
+  return { lower: Math.max(0, (center - spread) / denominator), upper: Math.min(1, (center + spread) / denominator) }
+}
+
 function outcomes(rows: Observation[], id: string) {
   const trials = rows.filter(row => row.checkId === id)
-  const states = new Set(trials.map(row => row.status))
+  const passes = trials.filter(row => row.status === 'pass').length
+  const errors = trials.filter(row => row.status === 'error').length
+  const scored = trials.length - errors
   return {
-    status: trials.length && states.size === 1 && !states.has('error') ? trials[0].status : 'inconclusive',
+    passRate: scored ? passes / scored : null,
+    interval95: wilson(passes, scored),
+    errors, scored,
+    consistency: trials.find(row => row.facts.consistency)?.facts.consistency,
     trials: trials.map(row => ({
-      attempt: row.attempt, expected: row.expected, actual: row.actual, retrieved: row.facts.retrieved,
+      attempt: row.attempt, status: row.status, expected: row.expected, actual: row.actual, retrieved: row.facts.retrieved,
       evidenceIds: row.evidence.map(evidence => evidence.id),
     })),
   }
@@ -32,9 +47,12 @@ export function compareEvalRuns(history: History, baselineId: string, candidateI
       const old = outcomes(before, id)
       const next = outcomes(after, id)
       const comparableCase = comparable && old.trials.length === next.trials.length
-        && old.status !== 'inconclusive' && next.status !== 'inconclusive'
+        && !old.errors && !next.errors && old.scored >= 5 && next.scored >= 5
+        && old.interval95 && next.interval95
       const status = !comparableCase ? 'inconclusive'
-        : old.status === next.status ? 'unchanged' : next.status === 'pass' ? 'improved' : 'regressed'
+        : old.passRate === next.passRate ? 'unchanged'
+        : next.interval95!.upper < old.interval95!.lower ? 'regressed'
+        : next.interval95!.lower > old.interval95!.upper ? 'improved' : 'inconclusive'
       return { id, status, baseline: old, candidate: next }
     }),
   }

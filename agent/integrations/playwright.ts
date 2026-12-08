@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { resolve, relative, isAbsolute, sep, basename } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { z } from 'zod'
@@ -15,31 +16,64 @@ const resultSchema = z.object({
   errors: z.array(z.object({ message: z.string().optional() })).default([]),
 })
 const specSchema = z.object({
-  title: z.string(),
-  tests: z.array(z.object({ repeatEachIndex: z.number().optional(), results: z.array(resultSchema) })),
+  title: z.string(), file: z.string().default(''),
+  tests: z.array(z.object({ repeatEachIndex: z.number().optional(), projectName: z.string().default(''), results: z.array(resultSchema) })),
 })
-type Suite = { suites?: Suite[]; specs?: z.infer<typeof specSchema>[] }
-const suiteSchema: z.ZodType<Suite> = z.lazy(() => z.object({ suites: z.array(suiteSchema).optional(), specs: z.array(specSchema).optional() }))
-const reportSchema = z.object({ suites: z.array(suiteSchema).default([]) })
+type Suite = { title?: string; suites?: Suite[]; specs?: z.infer<typeof specSchema>[] }
+const suiteSchema: z.ZodType<Suite> = z.lazy(() => z.object({ title: z.string().optional(), suites: z.array(suiteSchema).optional(), specs: z.array(specSchema).optional() }))
+const reportSchema = z.object({ config: z.object({ rootDir: z.string() }).optional(), suites: z.array(suiteSchema).default([]) })
 
-function allSpecs(suite: Suite): z.infer<typeof specSchema>[] {
-  return [...(suite.specs ?? []), ...(suite.suites ?? []).flatMap(allSpecs)]
+export interface PlaywrightCheck { id: string; file: string; selector?: string }
+export interface PlaywrightOptions {
+  config?: string
+  workers?: number
+  experiment?: 'fast' | 'slow' | 'broken'
+  passEnvironment?: string[]
 }
 
-const env = () => Object.fromEntries(
-  ['PATH', 'HOME', 'SystemRoot', 'TMPDIR', 'TEMP', 'PLAYWRIGHT_BROWSERS_PATH', 'CI'].flatMap(key =>
+function listed(report: z.infer<typeof reportSchema>, root: string, external: boolean) {
+  const projectRoot = external ? realpathSync.native(root) : root
+  const configRoot = external && report.config ? realpathSync.native(report.config.rootDir) : projectRoot
+  function visit(suite: Suite, titles: string[], fileSuite = false): Array<PlaywrightCheck & { results: z.infer<typeof resultSchema>[]; attempt: number }> {
+    const chain = fileSuite ? titles : [...titles, suite.title ?? '']
+    return [
+      ...(suite.specs ?? []).flatMap(spec => spec.tests.map((entry, index) => {
+        const parts = [`[${entry.projectName}]`, spec.file, ...chain, spec.title]
+        const selector = parts.join(' › ')
+        const file = external ? relative(projectRoot, resolve(configRoot, spec.file)).split(sep).join('/') : spec.file
+        return {
+          id: external ? [parts[0], file, ...parts.slice(2)].join(' › ') : spec.title, file,
+          selector: parts.some(part => /[›\r\n]/.test(part) || part !== part.trim()) ? undefined : selector,
+          results: entry.results, attempt: entry.repeatEachIndex ?? index,
+        }
+      })),
+      ...(suite.suites ?? []).flatMap(child => visit(child, chain)),
+    ]
+  }
+  return report.suites.flatMap(suite => visit(suite, [], true))
+}
+
+const env = (allowed: string[]) => Object.fromEntries(
+  ['PATH', 'HOME', 'SystemRoot', 'TMPDIR', 'TEMP', 'PLAYWRIGHT_BROWSERS_PATH', 'CI', ...allowed].flatMap(key =>
     process.env[key] === undefined ? [] : [[key, process.env[key]]]),
 )
 
-function launch(root: string, output: string, url: string, run: Run, ids: string[], list = false, repeat = 1) {
+function launch(root: string, output: string, url: string, run: Run, ids: string[], list = false, repeat = 1, options?: PlaywrightOptions, selection?: PlaywrightCheck[]) {
   return new Promise<{ code: number | null; error: string; report: string }>((done, reject) => {
     const grep = ids.map(id => id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')
+    const testList = selection?.length ? resolve(output, 'agent-test-list.txt') : undefined
+    if (testList) writeFileSync(testList, selection!.map(item => item.selector).join('\n'))
+    const playwright = createRequire(resolve(root, 'package.json')).resolve('@playwright/test/cli')
     const child = spawn(process.execPath, [
-      resolve(root, 'node_modules/@playwright/test/cli.js'), 'test', '--reporter=json', ...(list ? ['--list'] : []), ...(repeat > 1 ? ['--repeat-each', String(repeat)] : []),
-      ...(ids.length ? ['--grep', ` (?:${grep})$`] : []),
+      playwright, 'test', '--reporter=json',
+      ...(options?.config ? ['--config', options.config] : []),
+      ...(options?.workers && !list ? ['--workers', String(options.workers)] : []),
+      ...(options ? ['--output', resolve(output, 'playwright')] : []),
+      ...(testList ? ['--test-list', testList] : []), ...(list ? ['--list'] : []), ...(repeat > 1 ? ['--repeat-each', String(repeat)] : []),
+      ...(ids.length && !testList ? ['--grep', ` (?:${grep})$`] : []),
     ], {
       cwd: root,
-      env: { ...env(), QA_TARGET: url, QA_SCENARIO: run.scenario, QA_PLAYWRIGHT_OUTPUT: output },
+      env: { ...env(options?.passEnvironment ?? []), ...(url ? { QA_TARGET: url } : {}), QA_SCENARIO: run.scenario, QA_PLAYWRIGHT_OUTPUT: output, ...(options?.experiment ? { QA_EXPERIMENT: options.experiment } : {}) },
       timeout: 60_000,
     })
     let report = ''
@@ -56,25 +90,27 @@ function inside(root: string, location: string) {
   return path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path)
 }
 
-export async function playwrightInventory(root: string, output: string, run: Run) {
-  const result = await launch(root, output, 'http://127.0.0.1:1', run, [], true)
+export async function playwrightInventory(root: string, output: string, run: Run, options?: PlaywrightOptions) {
+  const result = await launch(root, output, '', run, [], true, 1, options)
   if (result.code !== 0) throw new Error('Playwright inventory failed')
-  return allSpecs(reportSchema.parse(JSON.parse(result.report))).map(spec => spec.title)
+  return listed(reportSchema.parse(JSON.parse(result.report)), root, !!options)
+    .map(({ id, file, selector }) => ({ id, file, selector }))
 }
 
 export async function executePlaywright(params: {
   root: string; output: string; url: string; run: Run; ids: string[]; expectedIds?: string[]
+  options?: PlaywrightOptions; selection?: PlaywrightCheck[]
   replay?: { attempt: number; comparable: string; repeat?: number }
 }) {
   const { root, output, url, run, ids, replay } = params
   mkdirSync(output, { recursive: true })
   const start = performance.now()
-  const result = await launch(root, output, url, run, ids, false, replay?.repeat)
+  const result = await launch(root, output, url, run, ids, false, replay?.repeat, params.options, params.selection)
   let observations: Observation[] = []
   try {
     const report = reportSchema.parse(JSON.parse(result.report))
-    observations = report.suites.flatMap(allSpecs).flatMap(spec => spec.tests.flatMap((test, trialIndex) =>
-      test.results.map(item => {
+    observations = listed(report, root, !!params.options).flatMap(check =>
+      check.results.map(item => {
         const id = randomUUID()
         const attachment = item.attachments.find(file => file.name === 'qa-observation' && file.body)
         const facts = attachment?.body ? z.record(z.string(), z.unknown()).parse(
@@ -89,13 +125,13 @@ export async function executePlaywright(params: {
         }
         const status = item.status === 'passed' ? 'pass' : item.status === 'failed' || item.status === 'timedOut' ? 'fail' : 'error'
         return redact<Observation>({
-          id, runId: run.id, checkId: spec.title, kind: replay ? 'replay' : 'test',
-          attempt: replay ? replay.attempt + (test.repeatEachIndex ?? trialIndex) : 1, comparable: replay?.comparable ?? run.scenario,
+          id, runId: run.id, checkId: check.id, kind: replay ? 'replay' : 'test',
+          attempt: replay ? replay.attempt + check.attempt : 1, comparable: replay?.comparable ?? run.scenario,
           status, expected: String(facts.expected ?? 'Playwright assertions pass'),
-          actual: String(facts.actual ?? evidence[0].detail), durationMs: item.duration, evidence, facts,
+          actual: String(facts.actual ?? evidence[0].detail), durationMs: item.duration, evidence, facts: { ...facts, ...(check.file ? { file: check.file } : {}) },
         })
       }),
-    ))
+    )
   } catch {
     // A malformed or absent report is a runner error. Preserve its non-passing status.
   }

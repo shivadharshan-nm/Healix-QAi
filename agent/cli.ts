@@ -9,6 +9,7 @@ import { FakePublisher } from './integrations/fake.js'
 import { githubApi } from './integrations/github.js'
 import { History } from './integrations/history.js'
 import { jiraConfig, jiraPublisher } from './integrations/jira.js'
+import { readAdapter } from './workflow/adapter.js'
 import { assertCheckout, changedPaths, currentHead } from './workflow/git.js'
 import { commitSchema, publish, repositorySchema, type Publisher } from './workflow/publish.js'
 import { modeSchema } from './workflow/records.js'
@@ -20,6 +21,7 @@ const { positionals: [command = 'help'], values } = parseArgs({
   options: {
     scenario: { type: 'string' }, mode: { type: 'string' }, path: { type: 'string', multiple: true },
     model: { type: 'string' }, 'live-model': { type: 'boolean' }, investigator: { type: 'string' },
+    adapter: { type: 'string' }, 'project-root': { type: 'string' },
     head: { type: 'string' }, base: { type: 'string' }, repository: { type: 'string' },
     output: { type: 'string' }, id: { type: 'string' }, run: { type: 'string' }, baseline: { type: 'string' },
     candidate: { type: 'string' }, 'target-branch': { type: 'string' }, apply: { type: 'boolean' },
@@ -36,6 +38,7 @@ const help = `Healix QAi
   checks [--scenario candidate]                   Full Playwright product gate
   evaluate [--model fixture-stable]              Full Promptfoo evaluation
   analyze --base SHA --head SHA --repository OWNER/REPO [--mode shadow|selective|full]
+  analyze --adapter FILE --project-root DIR       Analyze another Playwright project
   analyze --path FILE [--scenario stale]         Simulate a fixture PR
   compare --baseline RUN --candidate RUN         Compare evaluation records
   resume --run RUN                               Resume from the persisted execution checkpoint
@@ -89,7 +92,7 @@ async function main(workspace: Workspace) {
     const previous = history.run(id)
     if (!previous) throw new Error('Unknown run')
     const plan = planSchema.parse(history.load(id, 'plan'))
-    if (!previous.fixture) assertCheckout(root, previous.head)
+    if (!previous.fixture || (plan.adapter && !history.load(id, 'workflowComplete'))) assertCheckout(root, previous.head)
     if (previous.fixture && previous.status === 'running' && previous.head !== currentHead(root)) throw new Error('Restore the original checkout before resuming')
     if (plan.modelLive && !process.env.OPENAI_API_KEY && previous.status === 'running') throw new Error('Restore the configured model credentials before resuming')
     const result = await continueRun(workspace, id)
@@ -99,7 +102,13 @@ async function main(workspace: Workspace) {
   }
 
   if (!['analyze', 'evaluate', 'checks'].includes(command)) throw new Error(help)
-  const repository = repositorySchema.parse(values.repository ?? process.env.GITHUB_REPOSITORY ?? localRepository)
+  const adapter = values.adapter ? readAdapter(values.adapter) : undefined
+  if (adapter && command !== 'analyze' && command !== 'checks') throw new Error('Use the project adapter with analyze or checks')
+  if (values['project-root'] && !adapter) throw new Error('--project-root requires --adapter')
+  if (adapter && (values.scenario || values.delay || values['live-model'])) throw new Error('Fixture controls are unavailable with a project adapter')
+  const repository = repositorySchema.parse(adapter
+    ? required(values.repository, '--repository')
+    : values.repository ?? process.env.GITHUB_REPOSITORY ?? localRepository)
   let paths = values.path ?? []
   const scenario = scenarioSchema.parse(values.scenario ?? 'candidate')
   let base = currentHead(root)
@@ -118,7 +127,7 @@ async function main(workspace: Workspace) {
   const result = await startRun(workspace, {
     ...localPlan(workspace), repository, base, head, scenario, paths,
     fixture: !values.publishable, model, modelLive: !!values['live-model'], investigator: values.investigator,
-    scope: command === 'checks' ? 'tests' : command === 'evaluate' ? 'evals' : 'all',
+    adapter, scope: adapter || command === 'checks' ? 'tests' : command === 'evaluate' ? 'evals' : 'all',
     mode: command === 'analyze' ? modeSchema.parse(values.mode ?? 'shadow') : 'full',
     delay: values.delay === undefined ? undefined : z.union([z.literal(0), z.literal(700)]).parse(Number(values.delay)),
     evidenceUrl: process.env.QA_EVIDENCE_URL,
@@ -132,7 +141,7 @@ else {
   const output = resolve(values.output ?? '.qa')
   const history = new History(resolve(output, 'history.sqlite'))
   try {
-    await main({ root: process.cwd(), output, history })
+    await main({ root: resolve(values['project-root'] ?? process.cwd()), output, history })
   } catch (error) {
     console.error(redactText(error instanceof Error ? error.message : 'QA agent failed'))
     process.exitCode = 1

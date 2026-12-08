@@ -10,6 +10,9 @@ const md = (value: string) => value.replace(/[&<>]/g, char => ({ '&': '&amp;', '
   .replace(/[\\`*_[\]#|]/g, '\\$&').replace(/[\r\n]+/g, ' ')
 
 export function writeReport(history: History, run: Run, folder: string, details: {
+  projectPatch?: unknown
+  workers?: number
+  flakeScores?: ReturnType<History['flakeScores']>
   selection?: Selection
   coverage?: ReturnType<typeof compareSelection>
   toxicity?: { correct: number; total: number }
@@ -25,7 +28,7 @@ export function writeReport(history: History, run: Run, folder: string, details:
   const counts = observations.filter(item => item.kind !== 'replay')
   const { selection, coverage, diagnostics } = details
   const report = [
-    '# Healix QAi release report', '', `Run ${run.id} · ${run.status.toUpperCase()} · ${run.fixture ? 'fixture' : 'configured checkout'} · ${run.mode}`,
+    '# Healix QAi release report', '', `Run ${run.id} · ${run.status.toUpperCase()} · ${run.versions.projectAdapter ? 'external project' : run.fixture ? 'fixture' : 'configured checkout'} · ${run.mode}`,
     '', `Commit range ${md(run.base)} → ${md(run.head)}`, '', `Environment ${md(run.environment)}`,
     '', `Primary results · ${counts.filter(item => item.status === 'pass').length} passed · ${counts.filter(item => item.status === 'fail').length} failed · ${counts.filter(item => item.status === 'error').length} errors`,
     '', `Selected · ${run.selected.map(md).join(', ') || 'none'}`, `\nSkipped by proposal · ${run.skipped.map(md).join(', ') || 'none'}`,
@@ -33,9 +36,13 @@ export function writeReport(history: History, run: Run, folder: string, details:
       '', `Risk · ${selection.risk}. ${selection.factors.map(md).join('. ')}`,
       '', ...Object.entries(selection.reasons).map(([id, reason]) => `- ${md(id)} · ${md(reason)}`),
     ] : []),
+    ...(details.workers ? ['', `Playwright workers · ${details.workers}`] : []),
     ...(coverage ? [
       '', `Execution · ${coverage.executed.length} checks · ${coverage.durationMs} ms`,
       '', `Missed regressions in the proposal · ${coverage.missed?.map(md).join(', ') || (coverage.missed ? 'none observed' : 'full suite unobserved')}`,
+    ] : []),
+    ...(details.flakeScores?.length ? ['', '## Mixed outcomes on comparable runs', '',
+      ...details.flakeScores.map(score => `- ${md(score.checkId)} · ${score.passes} passes and ${score.failures} failures · score ${score.score.toFixed(2)}`),
     ] : []),
     '', '## Incidents', '',
     ...incidents.map(item => `- **${item.cause}** · ${md(item.title)} · ${item.verification}. ${md(item.rationale)} Evidence ${item.evidenceIds.map(md).join(', ')}.`),

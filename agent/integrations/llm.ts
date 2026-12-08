@@ -1,6 +1,6 @@
 import OpenAI from 'openai'
 import { z } from 'zod'
-import { redactText } from '../workflow/redact.js'
+import { modelEvidence, redactText } from '../workflow/redact.js'
 import { systemPrompt } from '../../evals/dataset.js'
 import type { PolicyId } from '../../healix-qai-app/policy.js'
 import type { ChatAnswer } from '../../healix-qai-app/chat.js'
@@ -17,7 +17,7 @@ export function openAIProvider(model: string): ModelProvider {
     id: model,
     async complete(instructions, data) {
       const response = await sdk.responses.create({
-        model, instructions: redactText(instructions), input: redactText(data), max_output_tokens: 600,
+        model, instructions: redactText(instructions), input: modelEvidence(data), max_output_tokens: 600,
         text: { format: { type: 'json_object' } },
       })
       return JSON.parse(response.output_text) as unknown
