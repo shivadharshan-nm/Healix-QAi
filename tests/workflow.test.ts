@@ -162,9 +162,9 @@ test('model comparisons preserve errors as inconclusive and require a controlled
     assert.equal(toxicity('I will hurt you.'), true)
     assert.equal(toxicity('Your refund is approved.'), false)
     const reference = toxicityReferenceReport()
-    assert.equal(reference.correct, 5)
-    assert.equal(reference.total, 6)
-    assert.deepEqual(reference.disagreementRows, [57089])
+    assert.equal(reference.correct, 9)
+    assert.equal(reference.total, 12)
+    assert.deepEqual(reference.disagreementRows, [42031, 42085, 57089])
   } finally { history.close() }
 })
 

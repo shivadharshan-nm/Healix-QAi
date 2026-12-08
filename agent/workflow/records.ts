@@ -4,7 +4,7 @@ import { scenarioSchema } from '../../healix-qai-app/server.js'
 export const modeSchema = z.enum(['shadow', 'selective', 'full'])
 export const versionSchema = z.object({
   dataset: z.string(), prompt: z.string(), model: z.string(), policy: z.string(),
-  retrieval: z.string(), scoring: z.string(), impact: z.string(), investigator: z.string(),
+  retrieval: z.string(), projectAdapter: z.string().optional(), scoring: z.string(), impact: z.string(), investigator: z.string(),
 })
 export const runSchema = z.object({
   id: z.string().uuid(),

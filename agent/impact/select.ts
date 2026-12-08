@@ -23,7 +23,22 @@ export function ranking(history: History, repository: string) {
   return Object.fromEntries(failures)
 }
 
-export function select(paths: string[], ids: string[], history: Record<string, number>, drift = false): Selection {
+export interface ImpactMap {
+  checks: Record<string, { file: string; features: string[]; smoke: boolean }>
+  featuresFor(path: string): string[]
+  shared(path: string): boolean
+  includeUnmappedChecks?: boolean
+}
+
+const fixtureMap: ImpactMap = {
+  checks: Object.fromEntries(Object.entries(checks).map(([id, check]) => [id, {
+    file: check.file, features: [check.feature], smoke: check.feature === 'smoke',
+  }])),
+  featuresFor: path => featurePaths.filter(entry => entry.route.test(path)).flatMap(entry => [...entry.features]),
+  shared: path => sharedPath.test(path),
+}
+
+export function select(paths: string[], ids: string[], history: Record<string, number>, drift = false, map: ImpactMap = fixtureMap): Selection {
   const direct = new Set(paths)
   const features = new Set<string>()
   const factors = new Set<string>()
@@ -32,16 +47,16 @@ export function select(paths: string[], ids: string[], history: Record<string, n
   if (drift) factors.add('Playwright inventory differs from the versioned map')
   if (paths.length > 8) factors.add('Change spans more than eight paths')
   for (const path of paths) {
-    if (sharedPath.test(path)) {
+    if (Object.values(map.checks).some(item => item.file === path)) {
+      factors.add(`Direct check file: ${path}`)
+    } else if (map.shared(path)) {
       fallback = true
       factors.add(`Shared code, configuration, or high-risk dependency: ${path}`)
-    } else if (Object.values(checks).some(item => item.file === path)) {
-      factors.add(`Direct check file: ${path}`)
     } else {
-      const match = featurePaths.find(entry => entry.route.test(path))
-      if (match) {
-        for (const feature of match.features) features.add(feature)
-        factors.add(match.factor)
+      const matching = map.featuresFor(path)
+      if (matching.length) {
+        for (const feature of matching) features.add(feature)
+        factors.add(`Mapped features: ${matching.join(', ')}`)
       } else {
         fallback = true
         factors.add(`Unmapped path: ${path}`)
@@ -53,11 +68,12 @@ export function select(paths: string[], ids: string[], history: Record<string, n
   const skipped: string[] = []
   const ordered = [...new Set(ids)].sort((a, b) => (history[b] ?? 0) - (history[a] ?? 0) || a.localeCompare(b))
   for (const id of ordered) {
-    const check = checks[id]
+    const check = map.checks[id]
     const reason = fallback ? 'Full fallback triggered by the risk factors'
-      : check?.feature === 'smoke' ? 'Required smoke check'
+      : check?.smoke ? 'Required smoke check'
       : check && direct.has(check.file) ? 'Check file changed directly'
-      : check && features.has(check.feature) ? `Mapped feature: ${check.feature}`
+      : check?.features.some(feature => features.has(feature)) ? `Mapped features: ${check.features.filter(feature => features.has(feature)).join(', ')}`
+      : map.includeUnmappedChecks && !check?.features.length ? 'Discovered check without a configured feature'
       : undefined
     reasons[id] = reason ?? 'No matching change, direct test edit, or smoke obligation'
     if (reason) selected.push(id)

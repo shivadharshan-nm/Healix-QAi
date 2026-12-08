@@ -5,6 +5,7 @@ import type { Action, Incident, Observation, Run } from '../workflow/records.js'
 import { executePlaywright } from '../integrations/playwright.js'
 import { withHealixQaiApp } from '../workflow/server.js'
 import { completionPatch, patchFile, patchSchema, refundTest, seedTimingFixture } from './patch.js'
+import { verifyCohorts } from './cohorts.js'
 import { digest } from '../triage/classify.js'
 
 export function isolatedCheckout(root: string, folder: string, run: Run, fixture: boolean) {
@@ -38,15 +39,11 @@ export async function verifyTimingPatch(context: {
   if ((run.scenario !== 'slow' && run.scenario !== 'candidate') || incident.title !== 'refund-ui-before-completion'
     || context.replayBudget < 10) return { incident, observations: [] as Observation[] }
   const checkout = isolatedCheckout(root, privateDir, run, fixture)
-  const observations: Observation[] = []
   try {
     const file = resolve(checkout.tree, patchFile)
     const patch = completionPatch(readFileSync(file, 'utf8'))
-    if (!patch) return { incident, observations }
-    const labels = ['before/fast', 'before/slow', 'after/fast', 'after/slow', 'after/broken'] as const
-    const trials = []
-    const groups = new Map<string, Observation[]>()
-    for (const label of labels) {
+    if (!patch) return { incident, observations: [] }
+    const { verified, trials, observations } = await verifyCohorts(async label => {
       if (label === 'after/fast') writeFileSync(file, patch.contents)
       const broken = label.endsWith('broken')
       const delay = label.endsWith('fast') ? 0 : 700
@@ -56,24 +53,11 @@ export async function verifyTimingPatch(context: {
         run: cohortRun, ids: [refundTest],
         replay: { attempt: 1, repeat: 2, comparable: `completion-delay=${delay}; ${label}` },
       }), undefined, delay)
-      const rows = result.observations
-      groups.set(label, rows)
-      observations.push(...rows)
-      trials.push({
-        label, pass: rows.filter(row => row.status === 'pass').length, fail: rows.filter(row => row.status === 'fail').length,
-        error: rows.filter(row => row.status === 'error').length, evidence: rows.flatMap(row => row.evidence.map(item => item.id)),
-      })
-    }
-    const satisfies = (label: string, predicate: (row: Observation) => boolean) => {
-      const rows = groups.get(label) ?? []
-      return rows.length === 2 && rows.every(predicate)
-    }
-    const pass = (row: Observation) => row.status === 'pass' && row.actual === 'approved' && row.facts.signal === 'true'
-    const verified = satisfies('before/fast', pass) &&
-      satisfies('before/slow', row => row.status === 'fail' && row.actual === 'Processing' && row.facts.signal === 'false') &&
-      satisfies('after/fast', pass) && satisfies('after/slow', pass) &&
-      satisfies('after/broken', row => row.status === 'fail' && row.expected === 'approved' && row.actual === 'denied'
-        && row.facts.signal === 'true' && row.facts.status === 200)
+      return result.observations
+    },
+    row => row.actual === 'Processing' && row.facts.signal === 'false',
+    row => row.expected === 'approved' && row.actual === 'denied' && row.facts.signal === 'true' && row.facts.status === 200,
+    row => row.actual === 'approved' && row.facts.signal === 'true')
     if (!verified) return { incident, observations }
     const payload = patchSchema.parse({
       before: patch.before, after: patch.after, diff: patch.diff,

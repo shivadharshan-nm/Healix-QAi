@@ -20,11 +20,11 @@ type Decision = z.infer<typeof decisionSchema>
 
 export interface Budget { modelCalls: number; replays: number }
 
-export function canReplay(incident: Incident, row: Observation, variable: 'none' | 'completion-delay') {
+export function canReplay(incident: Incident, row: Observation, variable: 'none' | 'completion-delay', external = false) {
   if (!incident.observationIds.includes(row.id)) return false
   if (row.status !== 'fail' || row.kind === 'replay') return false
   if (variable === 'completion-delay') return incident.title === 'refund-ui-before-completion' && row.checkId === 'ui.refund.outcome'
-  return ['application', 'AI behavior'].includes(incident.cause)
+  return ['application', 'AI behavior'].includes(incident.cause) || (external && incident.cause === 'unknown')
 }
 
 function fixtureDecision(incident: Incident, preferred: Observation, previous?: Decision): Decision {
@@ -86,7 +86,7 @@ export async function investigate(context: {
         output = compareEvalRuns(history, request.args.baseline, run.id)
       } else {
         const row = linked.find(item => item.checkId === request.args.checkId)
-        if (!row || !canReplay(incident, row, request.args.variable) || budget.replays <= 0) throw new Error('Replay rejected by action policy')
+        if (!row || !canReplay(incident, row, request.args.variable, !!provider && !!run.versions.projectAdapter) || budget.replays <= 0) throw new Error('Replay rejected by action policy')
         budget.replays--
         return await replay(row, request.args.variable)
       }

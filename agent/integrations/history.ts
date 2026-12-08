@@ -19,6 +19,30 @@ export class History {
       CREATE TABLE IF NOT EXISTS action_runs (id TEXT NOT NULL, run_id TEXT NOT NULL, PRIMARY KEY (id, run_id));
       CREATE TABLE IF NOT EXISTS checkpoints (run_id TEXT NOT NULL, name TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (run_id, name));
       CREATE TABLE IF NOT EXISTS decisions (run_id TEXT NOT NULL, body TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS observations_run ON observations(run_id);
+      CREATE INDEX IF NOT EXISTS decisions_run ON decisions(run_id);
+      CREATE TABLE IF NOT EXISTS test_results (
+        observation_id TEXT PRIMARY KEY, run_id TEXT NOT NULL, check_id TEXT NOT NULL,
+        status TEXT NOT NULL, comparable TEXT NOT NULL, attempt INTEGER NOT NULL, duration_ms REAL NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS test_results_run ON test_results(run_id);
+      CREATE INDEX IF NOT EXISTS test_results_check ON test_results(check_id, comparable);
+      CREATE TABLE IF NOT EXISTS history_migrations (name TEXT PRIMARY KEY);
+      CREATE TRIGGER IF NOT EXISTS normalize_test_observation AFTER INSERT ON observations
+      WHEN json_extract(NEW.body, '$.kind') IN ('test', 'replay') AND json_extract(NEW.body, '$.checkId') NOT LIKE 'eval.%'
+      BEGIN
+        INSERT OR REPLACE INTO test_results VALUES (
+          NEW.id, NEW.run_id, json_extract(NEW.body, '$.checkId'), json_extract(NEW.body, '$.status'),
+          json_extract(NEW.body, '$.comparable'), json_extract(NEW.body, '$.attempt'), json_extract(NEW.body, '$.durationMs')
+        );
+      END;
+      INSERT OR IGNORE INTO test_results
+        SELECT id, run_id, json_extract(body, '$.checkId'), json_extract(body, '$.status'),
+          json_extract(body, '$.comparable'), json_extract(body, '$.attempt'), json_extract(body, '$.durationMs')
+        FROM observations
+        WHERE json_extract(body, '$.kind') IN ('test', 'replay') AND json_extract(body, '$.checkId') NOT LIKE 'eval.%'
+          AND NOT EXISTS (SELECT 1 FROM history_migrations WHERE name = 'test-results-v1');
+      INSERT OR IGNORE INTO history_migrations VALUES ('test-results-v1');
     `)
   }
 
@@ -40,6 +64,30 @@ export class History {
 
   saveObservation(item: Observation) {
     this.db.prepare('INSERT OR REPLACE INTO observations VALUES (?, ?, ?)').run(item.id, item.runId, JSON.stringify(item))
+  }
+
+  flakeScores(run: Run) {
+    if (run.head === 'working-tree') return []
+    const rows = this.db.prepare(`
+      WITH attempts AS (
+        SELECT t.check_id, t.status, ROW_NUMBER() OVER (
+          PARTITION BY t.check_id ORDER BY json_extract(r.body, '$.started') DESC, t.rowid DESC
+        ) AS position
+        FROM test_results t JOIN runs r ON r.id = t.run_id
+        WHERE t.comparable = ? AND t.status IN ('pass', 'fail')
+          AND json_extract(r.body, '$.repository') = ? AND json_extract(r.body, '$.head') = ?
+          AND json_extract(r.body, '$.environment') = ? AND json_extract(r.body, '$.partition') = ?
+          AND json_extract(r.body, '$.versions.impact') = ?
+      )
+      SELECT check_id, SUM(status = 'pass') AS passes, SUM(status = 'fail') AS failures
+      FROM attempts WHERE position <= 40 GROUP BY check_id
+      HAVING COUNT(*) >= 3 AND SUM(status = 'pass') > 0 AND SUM(status = 'fail') > 0
+    `).all(run.scenario, run.repository, run.head, run.environment, run.partition, run.versions.impact)
+    return rows.map(row => {
+      const passes = Number(row.passes)
+      const failures = Number(row.failures)
+      return { checkId: String(row.check_id), passes, failures, score: 4 * passes * failures / (passes + failures) ** 2 }
+    }).sort((a, b) => b.score - a.score)
   }
 
   observations(runId: string) {

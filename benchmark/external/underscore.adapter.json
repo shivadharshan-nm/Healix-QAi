@@ -1,0 +1,12 @@
+{
+  "version": "underscore-adapter-v1",
+  "playwrightConfig": "healix-validation/playwright.config.mjs",
+  "features": [
+    { "id": "chunk", "paths": ["modules/chunk.js"], "tests": ["healix-validation/chunk.spec.mjs"] },
+    { "id": "collections", "paths": ["modules/groupBy.js"], "tests": ["healix-validation/collections.spec.mjs"] }
+  ],
+  "smoke": ["healix-validation/smoke.spec.mjs"],
+  "shared": ["modules/_*.js", "healix-validation/playwright.config.mjs"],
+  "workers": "auto",
+  "maxWorkers": 2
+}
