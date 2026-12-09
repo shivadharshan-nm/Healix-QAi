@@ -136,3 +136,5 @@ Run `npm run benchmark -- --output .qa/benchmark` to generate `.qa/benchmark/ben
 - **Flake.** The original test failed 2 of 4 healthy trials, all at 700 ms. The patched test failed 0 of 4 healthy trials. The broken app failed 2 of 2 trials after the patch. The original run remained failed and one fake draft PR was recorded.
 
 The benchmark guards fixture behavior with assertions and includes a simple baseline where meaningful. It measures this dataset and change map only. GitHub and Jira REST verification uses mocked HTTP transports and the recorded benchmark uses fake publishers. Live OpenAI, GitHub, Jira, and hosted Actions execution require configured credentials and repository access.
+
+[![Architecture diagram of shivadharshan-nm/healix-qai](https://gitdiagram.com/shivadharshan-nm/healix-qai/diagram.png)](https://gitdiagram.com/shivadharshan-nm/healix-qai?utm_source=readme&utm_medium=picture)
